@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795798470732,
+      "tag": "0000_create_order_suggestions_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795798497323,
+      "tag": "0001_product_images_storage_policies",
+      "breakpoints": true
+    }
+  ]
+}
