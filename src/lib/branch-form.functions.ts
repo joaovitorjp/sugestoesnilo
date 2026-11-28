@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { Database, Json } from "@/integrations/supabase/types";
 
 const tokenSchema = z.object({
   token: z.string().min(10).max(128),
@@ -12,6 +13,29 @@ const submitSchema = z.object({
     z.object({
       roundItemId: z.string().uuid(),
       quantity: z.number().int().min(0).max(99999),
+    }),
+  ),
+});
+
+const publicFormSchema = z.object({
+  branchLinkId: z.string().uuid(),
+  branchName: z.string(),
+  branchCode: z.string(),
+  submittedAt: z.string().nullable(),
+  respondentName: z.string(),
+  roundId: z.string().uuid(),
+  roundTitle: z.string(),
+  roundStatus: z.enum(["open", "closed"]),
+  supplierName: z.string(),
+  items: z.array(
+    z.object({
+      id: z.string().uuid(),
+      niloCode: z.string(),
+      supplierCode: z.string(),
+      name: z.string(),
+      weight: z.string(),
+      imageUrl: z.string(),
+      quantity: z.number().int(),
     }),
   ),
 });
@@ -37,147 +61,86 @@ export interface PublicBranchFormData {
   }>;
 }
 
+function isOpaqueApiKey(value: string): boolean {
+  return value.startsWith("sb_publishable_") || value.startsWith("sb_secret_");
+}
+
+async function createPublicBranchClient(url: string, key: string) {
+  const { createClient } = await import("@supabase/supabase-js");
+  return createClient<Database>(url, key, {
+    global: {
+      fetch: (input, init) => {
+        const headers = new Headers(
+          typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined,
+        );
+        if (init?.headers) new Headers(init.headers).forEach((value, name) => headers.set(name, value));
+        if (isOpaqueApiKey(key) && headers.get("Authorization") === `Bearer ${key}`) {
+          headers.delete("Authorization");
+        }
+        headers.set("apikey", key);
+        return fetch(input, { ...init, headers });
+      },
+    },
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+  });
+}
+
 export const getBranchFormByToken = createServerFn({ method: "GET" })
   .inputValidator((input: { token: string }) => tokenSchema.parse(input))
   .handler(async ({ data }): Promise<PublicBranchFormData | null> => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const url = process.env["SUPABASE_URL"];
+    const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
+    if (!url || !key) throw new Error("Configuração pública do banco de dados ausente.");
+    const supabase = await createPublicBranchClient(url, key);
+    const { data: rawForm, error } = await supabase.rpc("get_branch_form", { p_token: data.token });
+    if (error) throw new Error("Não foi possível carregar o formulário da filial.");
+    if (rawForm === null) return null;
 
-    const { data: link, error: linkErr } = await supabaseAdmin
-      .from("round_branch_links")
-      .select("id, round_id, branch_name, branch_code, submitted_at, respondent_name")
-      .eq("token", data.token)
-      .maybeSingle();
+    const parsed = publicFormSchema.safeParse(rawForm);
+    if (!parsed.success) throw new Error("O formulário recebido é inválido.");
+    const form = parsed.data;
 
-    if (linkErr || !link) return null;
-
-    const { data: round, error: roundErr } = await supabaseAdmin
-      .from("suggestion_rounds")
-      .select("id, title, status, supplier_id")
-      .eq("id", link.round_id)
-      .maybeSingle();
-
-    if (roundErr || !round) return null;
-
-    const [supplierRes, itemsRes, responsesRes] = await Promise.all([
-      supabaseAdmin.from("suppliers").select("name").eq("id", round.supplier_id).maybeSingle(),
-      supabaseAdmin
-        .from("round_items")
-        .select("id, nilo_code, supplier_code, name, weight, image_url, sort_order")
-        .eq("round_id", round.id)
-        .order("sort_order", { ascending: true })
-        .order("created_at", { ascending: true }),
-      supabaseAdmin
-        .from("round_responses")
-        .select("round_item_id, quantity")
-        .eq("branch_link_id", link.id),
-    ]);
-
-    const qtyByItem = new Map<string, number>();
-    for (const r of responsesRes.data ?? []) {
-      qtyByItem.set(r.round_item_id, r.quantity);
-    }
-
-    const rawItems = itemsRes.data ?? [];
     const items = await Promise.all(
-      rawItems.map(async (item) => {
-        let imageUrl = item.image_url || "";
+      form.items.map(async (item) => {
+        let imageUrl = item.imageUrl;
         if (imageUrl.startsWith("storage:")) {
           const storagePath = imageUrl.slice("storage:".length);
-          const { data: signed } = await supabaseAdmin.storage
+          const { data: signed } = await supabase.storage
             .from("product-images")
             .createSignedUrl(storagePath, 60 * 60 * 6);
           imageUrl = signed?.signedUrl ?? "";
         }
-        return {
-          id: item.id,
-          niloCode: item.nilo_code,
-          supplierCode: item.supplier_code,
-          name: item.name,
-          weight: item.weight,
-          imageUrl,
-          quantity: qtyByItem.get(item.id) ?? 0,
-        };
+        return { ...item, imageUrl };
       }),
     );
 
-    return {
-      branchLinkId: link.id,
-      branchName: link.branch_name,
-      branchCode: link.branch_code,
-      submittedAt: link.submitted_at,
-      respondentName: link.respondent_name,
-      roundId: round.id,
-      roundTitle: round.title,
-      roundStatus: round.status === "closed" ? "closed" : "open",
-      supplierName: supplierRes.data?.name ?? "Fornecedor",
-      items,
-    };
+    return { ...form, items };
   });
 
 export const submitBranchFormByToken = createServerFn({ method: "POST" })
   .inputValidator((input: z.input<typeof submitSchema>) => submitSchema.parse(input))
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const url = process.env["SUPABASE_URL"];
+    const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
+    if (!url || !key) throw new Error("Configuração pública do banco de dados ausente.");
+    const supabase = await createPublicBranchClient(url, key);
+    const { data: result, error } = await supabase.rpc("submit_branch_form", {
+      p_token: data.token,
+      p_respondent_name: data.respondentName,
+      p_quantities: data.quantities as unknown as Json,
+    });
 
-    const { data: link, error: linkErr } = await supabaseAdmin
-      .from("round_branch_links")
-      .select("id, round_id, user_id")
-      .eq("token", data.token)
-      .maybeSingle();
-
-    if (linkErr || !link) {
-      throw new Error("Link inválido ou não encontrado.");
+    if (error) {
+      if (error.message.includes("encerrada")) {
+        throw new Error("Esta sugestão já foi encerrada pelo comprador.");
+      }
+      if (error.message.includes("Link inválido")) {
+        throw new Error("Link inválido ou não encontrado.");
+      }
+      throw new Error("Não foi possível salvar a sugestão da filial.");
     }
 
-    const { data: round, error: roundErr } = await supabaseAdmin
-      .from("suggestion_rounds")
-      .select("id, status")
-      .eq("id", link.round_id)
-      .maybeSingle();
-
-    if (roundErr || !round) {
-      throw new Error("Sugestão não encontrada.");
-    }
-
-    if (round.status !== "open") {
-      throw new Error("Esta sugestão já foi encerrada pelo comprador.");
-    }
-
-    const { data: validItems } = await supabaseAdmin
-      .from("round_items")
-      .select("id")
-      .eq("round_id", round.id);
-
-    const validItemIds = new Set((validItems ?? []).map((i) => i.id));
-    const now = new Date().toISOString();
-
-    const upsertRows = data.quantities
-      .filter((entry) => validItemIds.has(entry.roundItemId))
-      .map((entry) => ({
-        round_id: round.id,
-        round_item_id: entry.roundItemId,
-        branch_link_id: link.id,
-        user_id: link.user_id,
-        quantity: entry.quantity,
-        updated_at: now,
-      }));
-
-    if (upsertRows.length > 0) {
-      const { error: upsertErr } = await supabaseAdmin
-        .from("round_responses")
-        .upsert(upsertRows, { onConflict: "round_item_id,branch_link_id" });
-      if (upsertErr) throw new Error("Não foi possível salvar as quantidades.");
-    }
-
-    const { error: updateLinkErr } = await supabaseAdmin
-      .from("round_branch_links")
-      .update({
-        submitted_at: now,
-        respondent_name: data.respondentName,
-      })
-      .eq("id", link.id);
-
-    if (updateLinkErr) throw new Error("Não foi possível registrar o envio da filial.");
-
-    return { ok: true, submittedAt: now };
+    const parsed = z.object({ ok: z.literal(true), submittedAt: z.string() }).safeParse(result);
+    if (!parsed.success) throw new Error("Não foi possível confirmar o envio da filial.");
+    return parsed.data;
   });

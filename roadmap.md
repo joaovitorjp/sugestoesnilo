@@ -5,4 +5,5 @@
 - [ ] Adicionar código Nilo e código do fornecedor em produtos, rodadas, importação e formulário público.
 - [ ] Disponibilizar download das respostas em PDF e Excel no painel.
 - [ ] Preparar publicação na Netlify e documentar variáveis e retornos de login.
+- [ ] Permitir formulários públicos das filiais na Netlify sem depender de chave privada.
 - [ ] Testar regras, fluxos principais e responsividade.

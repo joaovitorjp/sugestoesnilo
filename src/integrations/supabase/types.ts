@@ -324,7 +324,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_branch_form: { Args: { p_token: string }; Returns: Json }
+      submit_branch_form: {
+        Args: { p_quantities: Json; p_respondent_name: string; p_token: string }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

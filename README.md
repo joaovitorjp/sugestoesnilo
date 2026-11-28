@@ -1,66 +1,60 @@
-# Sugestoesnilo
+# Nilo Atacadista — Sugestões de Pedido
 
-O fluxo é o seguinte.. toda semana o representante de uma 
+Aplicativo para cadastrar fornecedores e produtos, gerar links de preenchimento por filial e consolidar as quantidades sugeridas em caixas. O painel inclui histórico, cópia de rodadas, atualização em tempo real e downloads em PDF e Excel.
 
-determinada marca que nos fornece produtos pereciveis para
+**Aplicativo Lovable:** https://sugestoesnilo.lovable.app
 
-a nossa loja como "seara" e etc.. roda nossas filiais colhendo
+## Desenvolvimento local
 
-a sugestão de pedido de cada uma de nossas lojas para que
-
-ao final venha até mim comprador e eu possa emitir de fato os
-
-pedidos com base nas sugestões das lojas.. isso acontece para
-
-todos os fornecedores e de diversas marcas.. 
-
-meu intuito e criar um app web para que o fornecedor consiga 
-
-coletar e enviar as sugestões de pedido de todas as lojas e
-
-que elas apareçam para mim como em uma lista e com as quantidades
-
-solicitadas de cada loja lado a lado para facil digitação..
-
-eu terei um painel onde poderei registrar todos os fornecedores 
-
-e mix de produtos e gramaturas das sugestões podendo subir os itens via upload
-
-excel.. poderei gerar um link para preenchimento da sugestão para
-
-cada uma das filiais.. esses links serão paginas onde o encarregado 
-
-de cada loja poderá ver o nome do produto.. codigo.. imagem do produto
-
-e poderá digitar a sugestão do produto em caixas.. 
-
-e com isso as respostas vão caindo de forma dinamica ao serem respondidas
-
-e eu poderei encerrar a qualquer momento uma sugestão que esteja em 
-
-aberto.. terei historicos.. e opções de deleter item.. copiar .. 
-
-incluir.. e tambem de baixar a copia da sugestão preenchida em pdf
-
-This project was built with [Lovable](https://lovable.dev).
-
-**Live app**: https://sugestoesnilo.lovable.app
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/2e266b76-505e-4e6a-805b-524a25fbb9d8).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Requisitos: Bun e Node.js compatíveis com as dependências do projeto.
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install
+bun run dev
 ```
+
+Testes:
+
+```sh
+bun run test
+```
+
+## Publicação na Netlify
+
+O projeto inclui o plugin oficial `@netlify/vite-plugin-tanstack-start` e o arquivo `netlify.toml`. Ao importar o repositório na Netlify, a configuração usa:
+
+- comando de build: `bun run build`;
+- diretório público: `dist/client`;
+- SSR e funções do aplicativo publicados junto com os arquivos estáticos.
+
+### Variáveis de ambiente
+
+Cadastre estas variáveis em **Site configuration → Environment variables** antes do deploy. Use os mesmos valores públicos da conexão do aplicativo, sem colocar chaves no repositório:
+
+```text
+VITE_SUPABASE_URL=https://SEU-BACKEND-PUBLICO
+VITE_SUPABASE_PUBLISHABLE_KEY=SUA_CHAVE_PUBLICAVEL
+VITE_SUPABASE_PROJECT_ID=SEU_ID_DO_PROJETO
+SUPABASE_URL=https://SEU-BACKEND-PUBLICO
+SUPABASE_PUBLISHABLE_KEY=SUA_CHAVE_PUBLICAVEL
+SUPABASE_PROJECT_ID=SEU_ID_DO_PROJETO
+VITE_APP_URL=https://SEU-SITE.netlify.app
+```
+
+`VITE_APP_URL` deve ser o endereço público final, sem barra no final. Ao conectar um domínio próprio, atualize essa variável e faça um novo deploy. Nenhuma chave privada é necessária para os formulários das filiais.
+
+### Retornos de login
+
+No editor Lovable, abra **More → Users → Auth settings → Advanced**:
+
+1. Defina **Site URL** como o endereço final da Netlify.
+2. Em **Redirect URLs**, adicione `https://SEU-SITE.netlify.app/**`.
+3. Se usar domínio próprio, adicione também `https://SEU-DOMINIO.com.br/**`.
+
+Esses retornos são usados pela confirmação de cadastro, pelo acesso social e pela recuperação de senha. O aplicativo calcula os caminhos `/auth/callback` e `/reset-password` a partir do domínio configurado.
+
+Depois de alterar variáveis ou regras de retorno, faça um novo deploy e teste: criação de conta, confirmação por e-mail, entrada, saída e redefinição de senha.
+
+## Continuar no Lovable
+
+As alterações feitas no editor são sincronizadas com o repositório. A publicação no endereço Lovable e o deploy na Netlify são independentes; cada plataforma publica o commit escolhido em seu próprio processo.
