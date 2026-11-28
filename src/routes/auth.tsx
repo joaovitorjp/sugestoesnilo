@@ -11,9 +11,8 @@ import { lovable } from "@/integrations/lovable/index";
 import { getAppUrl, sanitizeNextPath } from "@/lib/auth-flow";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    next: sanitizeNextPath(search.next),
-  }),
+  validateSearch: (search: Record<string, unknown>) =>
+    typeof search["next"] === "string" ? { next: sanitizeNextPath(search["next"]) } : {},
   head: () => ({
     meta: [
       { title: "Entrar — Nilo Atacadista" },
@@ -29,7 +28,7 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
-  const { next } = Route.useSearch();
+  const next = sanitizeNextPath(Route.useSearch().next);
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

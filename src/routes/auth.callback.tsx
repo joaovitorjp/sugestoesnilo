@@ -8,9 +8,8 @@ import { sanitizeNextPath } from "@/lib/auth-flow";
 const PENDING_PATH_KEY = "nilo.auth.next";
 
 export const Route = createFileRoute("/auth/callback")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    next: sanitizeNextPath(search.next),
-  }),
+  validateSearch: (search: Record<string, unknown>) =>
+    typeof search["next"] === "string" ? { next: sanitizeNextPath(search["next"]) } : {},
   head: () => ({
     meta: [
       { title: "Concluindo acesso — Nilo Atacadista" },
@@ -26,7 +25,7 @@ export const Route = createFileRoute("/auth/callback")({
 
 function AuthCallbackPage() {
   const navigate = useNavigate();
-  const { next } = Route.useSearch();
+  const next = sanitizeNextPath(Route.useSearch().next);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
