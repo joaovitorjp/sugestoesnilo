@@ -5,3 +5,11 @@
 [dev]
   command = "bun run dev"
   port = 3000
+
+# O intermediário OAuth gerenciado só existe na hospedagem Lovable.
+# A sessão retorna à Netlify pelo redirect_uri /auth/callback.
+[[redirects]]
+  from = "/~oauth/*"
+  to = "https://sugestoesnilo.lovable.app/~oauth/:splat"
+  status = 302
+  force = true

@@ -47,13 +47,15 @@ VITE_APP_URL=https://SEU-SITE.netlify.app
 
 No editor Lovable, abra **More → Users → Auth settings → Advanced**:
 
-1. Defina **Site URL** como o endereço final da Netlify.
-2. Em **Redirect URLs**, adicione `https://SEU-SITE.netlify.app/**`.
-3. Se usar domínio próprio, adicione também `https://SEU-DOMINIO.com.br/**`.
+1. Defina **Site URL** como `https://sugestaonilo.netlify.app`.
+2. Em **Redirect URLs**, adicione exatamente `https://sugestaonilo.netlify.app/**`.
+3. Se usar domínio próprio, adicione também `https://SEU-DOMINIO.com.br/**` e atualize a Site URL.
 
 Esses retornos são usados pela confirmação de cadastro, pelo acesso social e pela recuperação de senha. O aplicativo calcula os caminhos `/auth/callback` e `/reset-password` a partir do domínio configurado.
 
-Depois de alterar variáveis ou regras de retorno, faça um novo deploy e teste: criação de conta, confirmação por e-mail, entrada, saída e redefinição de senha.
+O `netlify.toml` encaminha somente `/~oauth/*` para o intermediário gerenciado em `https://sugestoesnilo.lovable.app`. Esse encaminhamento evita o erro 404 na Netlify; depois da autorização, a sessão retorna para `/auth/callback` no domínio Netlify. Mantenha essa regra e a URL de retorno acima.
+
+Depois de alterar variáveis ou regras de retorno, faça um novo deploy e teste: Google, criação de conta, confirmação por e-mail, entrada, saída e redefinição de senha.
 
 ## Continuar no Lovable
 
