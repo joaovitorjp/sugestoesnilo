@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BranchSignatureDialog, SignaturePreview } from "@/components/BranchSignature";
+import type { BranchSignature } from "@/lib/branch-signature";
 import {
   getBranchFormByToken,
   submitBranchFormByToken,
@@ -72,6 +74,8 @@ function BranchFormBody({
   const [respondentName, setRespondentName] = useState(initialForm.respondentName);
   const [submittedAt, setSubmittedAt] = useState<string | null>(initialForm.submittedAt);
   const [saving, setSaving] = useState(false);
+  const [signatureOpen, setSignatureOpen] = useState(false);
+  const [signature, setSignature] = useState(initialForm.signature);
   const [values, setValues] = useState<Record<string, string>>(() => {
     const map: Record<string, string> = {};
     for (const item of initialForm.items) {
@@ -107,9 +111,14 @@ function BranchFormBody({
     setValues((prev) => ({ ...prev, [itemId]: next === 0 ? "" : String(next) }));
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (isClosed) return;
+    if (isClosed || saving) return;
+    setSignatureOpen(true);
+  }
+
+  async function handleSignedSubmit(signed: BranchSignature) {
+    if (isClosed || saving) return;
 
     const quantities: Array<{ roundItemId: string; quantity: number }> = [];
     for (const item of initialForm.items) {
@@ -127,10 +136,13 @@ function BranchFormBody({
         data: {
           token,
           respondentName: respondentName.trim(),
+          signature: signed,
           quantities,
         },
       });
       setSubmittedAt(res.submittedAt);
+      setSignature(signed);
+      setSignatureOpen(false);
       toast.success("Sugestão enviada para o comprador!");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao enviar sugestão.");
@@ -271,7 +283,16 @@ function BranchFormBody({
             })}
           </div>
         </form>
+        {signature && submittedAt && (
+          <section className="mt-5 border-t border-border pt-4">
+            <h2 className="mb-2 text-sm font-semibold text-foreground">Assinatura registrada</h2>
+            <div className="max-w-sm border border-border"><SignaturePreview signature={signature} /></div>
+            <p className="mt-2 text-xs text-muted-foreground">{new Date(submittedAt).toLocaleString("pt-BR")}</p>
+          </section>
+        )}
       </main>
+
+      <BranchSignatureDialog open={signatureOpen} onOpenChange={setSignatureOpen} saving={saving} branchName={initialForm.branchName} onConfirm={handleSignedSubmit} />
 
       {!isClosed && (
         <div className="fixed inset-x-0 bottom-0 border-t border-border bg-card/95 backdrop-blur">

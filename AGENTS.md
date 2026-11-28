@@ -32,3 +32,7 @@ use the editor.
 ## Deployment
 
 - Netlify builds use the official TanStack Start Vite plugin so SSR and server functions deploy with the static client.
+
+## Branch response signatures
+- Capture signatures with signature_pad and persist validated normalized vector strokes on the branch response link; this keeps drawings scalable for touch screens and PDFs without public image storage.
+- Enforce signed submissions in both the server validator and database RPC, rejecting the legacy unsigned RPC; this prevents bypassing the required confirmation through older clients.

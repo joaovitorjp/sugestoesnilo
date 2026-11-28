@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Database, Json } from "@/integrations/supabase/types";
+import { branchSignatureSchema, type BranchSignature } from "@/lib/branch-signature";
 
 const tokenSchema = z.object({
   token: z.string().min(10).max(128),
@@ -9,6 +10,7 @@ const tokenSchema = z.object({
 const submitSchema = z.object({
   token: z.string().min(10).max(128),
   respondentName: z.string().trim().max(120).optional().default(""),
+  signature: branchSignatureSchema,
   quantities: z.array(
     z.object({
       roundItemId: z.string().uuid(),
@@ -23,6 +25,7 @@ const publicFormSchema = z.object({
   branchCode: z.string(),
   submittedAt: z.string().nullable(),
   respondentName: z.string(),
+  signature: branchSignatureSchema.nullable(),
   roundId: z.string().uuid(),
   roundTitle: z.string(),
   roundStatus: z.enum(["open", "closed"]),
@@ -46,6 +49,7 @@ export interface PublicBranchFormData {
   branchCode: string;
   submittedAt: string | null;
   respondentName: string;
+  signature: BranchSignature | null;
   roundId: string;
   roundTitle: string;
   roundStatus: "open" | "closed";
@@ -138,9 +142,13 @@ export const submitBranchFormByToken = createServerFn({ method: "POST" })
       p_token: data.token,
       p_respondent_name: data.respondentName,
       p_quantities: data.quantities as unknown as Json,
+      p_signature: data.signature as Json,
     });
 
     if (error) {
+      if (error.message.includes("Assinatura obrigatória")) {
+        throw new Error("Assinatura obrigatória: assine antes de enviar.");
+      }
       if (error.message.includes("encerrada")) {
         throw new Error("Esta sugestão já foi encerrada pelo comprador.");
       }

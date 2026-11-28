@@ -15,6 +15,7 @@ export interface MatrixBranchLink {
   token: string;
   submitted_at: string | null;
   respondent_name: string;
+  signature?: unknown;
 }
 
 export interface MatrixResponse {

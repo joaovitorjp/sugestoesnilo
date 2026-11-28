@@ -7,3 +7,8 @@
 - [x] Preparar publicação na Netlify e documentar variáveis e retornos de login.
 - [x] Permitir formulários públicos das filiais na Netlify sem depender de chave privada.
 - [x] Testar regras, fluxos principais e responsividade.
+
+## Assinatura das sugestões
+- [x] Exigir assinatura desenhada antes de cada envio e salvá-la junto à resposta da filial.
+- [x] Incluir assinaturas identificadas por filial nos PDFs do painel e do histórico.
+- [x] Testar obrigatoriedade, persistência, PDF e uso no celular.

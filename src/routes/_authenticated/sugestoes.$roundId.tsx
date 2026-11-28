@@ -120,7 +120,7 @@ function RoundMatrixPage() {
           .order("created_at", { ascending: true }),
         supabase
           .from("round_branch_links")
-          .select("id, branch_id, branch_name, branch_code, token, submitted_at, respondent_name")
+          .select("id, branch_id, branch_name, branch_code, token, submitted_at, respondent_name, signature")
           .eq("round_id", roundId),
         supabase
           .from("round_responses")

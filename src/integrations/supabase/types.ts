@@ -50,6 +50,7 @@ export type Database = {
           id: string
           respondent_name: string
           round_id: string
+          signature: Json | null
           submitted_at: string | null
           token: string
           user_id: string
@@ -62,6 +63,7 @@ export type Database = {
           id?: string
           respondent_name?: string
           round_id: string
+          signature?: Json | null
           submitted_at?: string | null
           token?: string
           user_id: string
@@ -74,6 +76,7 @@ export type Database = {
           id?: string
           respondent_name?: string
           round_id?: string
+          signature?: Json | null
           submitted_at?: string | null
           token?: string
           user_id?: string
@@ -325,10 +328,25 @@ export type Database = {
     }
     Functions: {
       get_branch_form: { Args: { p_token: string }; Returns: Json }
-      submit_branch_form: {
-        Args: { p_quantities: Json; p_respondent_name: string; p_token: string }
-        Returns: Json
-      }
+      submit_branch_form:
+        | {
+            Args: {
+              p_quantities: Json
+              p_respondent_name: string
+              p_token: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_quantities: Json
+              p_respondent_name: string
+              p_signature: Json
+              p_token: string
+            }
+            Returns: Json
+          }
+      valid_branch_signature: { Args: { p_signature: Json }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

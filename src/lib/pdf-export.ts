@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import { parseBranchSignature } from "./branch-signature";
 import {
   buildQuantityLookup,
   computeBranchTotal,
@@ -21,7 +22,7 @@ export interface RoundPdfPayload {
   responses: MatrixResponse[];
 }
 
-export function downloadRoundPdf(payload: RoundPdfPayload) {
+export function createRoundPdf(payload: RoundPdfPayload) {
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const lookup = buildQuantityLookup(payload.responses);
 
@@ -96,6 +97,62 @@ export function downloadRoundPdf(payload: RoundPdfPayload) {
       3: { cellWidth: 19 },
     },
   });
+
+  appendRoundSignatures(doc, payload);
+  return doc;
+}
+
+export function appendRoundSignatures(doc: jsPDF, payload: RoundPdfPayload) {
+  const submitted = payload.branchLinks.filter((link) => link.submitted_at);
+  if (!submitted.length) return;
+  submitted.forEach((link, index) => {
+    if (index % 6 === 0) {
+      doc.addPage();
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(15);
+      doc.setTextColor(20, 25, 35);
+      doc.text("NILO ATACADISTA — ASSINATURAS DAS FILIAIS", 14, 15);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      doc.text(doc.splitTextToSize(`${payload.supplierName} · ${payload.title}`, 265), 14, 23);
+    }
+    const x = 14 + (index % 2) * 138;
+    const y = 40 + Math.floor((index % 6) / 2) * 54;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    const branchLabel = `${link.branch_code ? `${link.branch_code} · ` : ""}${link.branch_name}`;
+    doc.text(doc.splitTextToSize(branchLabel, 124).slice(0, 2), x, y);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.text(doc.splitTextToSize(link.respondent_name || "Responsável da filial", 124).slice(0, 1), x, y + 9);
+    const signature = parseBranchSignature(link.signature);
+    if (signature) {
+      doc.setDrawColor(20, 25, 35);
+      doc.setLineWidth(0.35);
+      const points = signature.strokes.flat();
+      const minX = Math.min(...points.map((point) => point.x));
+      const minY = Math.min(...points.map((point) => point.y));
+      const width = Math.max(...points.map((point) => point.x)) - minX;
+      const height = Math.max(...points.map((point) => point.y)) - minY;
+      const aspectRatio = signature.aspectRatio ?? 2.5;
+      const scale = Math.min(124 / Math.max(width * aspectRatio, 0.001), 30 / Math.max(height, 0.001));
+      for (const stroke of signature.strokes) {
+        for (let pointIndex = 1; pointIndex < stroke.length; pointIndex++) {
+          const previous = stroke[pointIndex - 1];
+          const point = stroke[pointIndex];
+          if (!previous || !point) continue;
+          doc.line(x + (previous.x - minX) * aspectRatio * scale, y + 12 + (previous.y - minY) * scale, x + (point.x - minX) * aspectRatio * scale, y + 12 + (point.y - minY) * scale);
+        }
+      }
+    } else {
+      doc.text("Resposta anterior sem assinatura registrada", x, y + 28);
+    }
+    doc.text(link.submitted_at ? new Date(link.submitted_at).toLocaleString("pt-BR") : "", x, y + 47);
+  });
+}
+
+export function downloadRoundPdf(payload: RoundPdfPayload) {
+  const doc = createRoundPdf(payload);
 
   const safeTitle = `${payload.supplierName}-${payload.title}`
     .normalize("NFD")

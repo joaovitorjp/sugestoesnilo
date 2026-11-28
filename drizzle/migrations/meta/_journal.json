@@ -36,6 +36,20 @@
       "when": 1795863182398,
       "tag": "0004_remove_public_product_images_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795864304193,
+      "tag": "0005_require_branch_response_signature",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795864573326,
+      "tag": "0006_validate_signature_proportions",
+      "breakpoints": true
     }
   ]
 }

@@ -294,7 +294,7 @@ function RoundsListPage() {
         .order("sort_order", { ascending: true }),
       supabase
         .from("round_branch_links")
-        .select("id, branch_id, branch_name, branch_code, token, submitted_at, respondent_name")
+        .select("id, branch_id, branch_name, branch_code, token, submitted_at, respondent_name, signature")
         .eq("round_id", round.id),
       supabase
         .from("round_responses")
