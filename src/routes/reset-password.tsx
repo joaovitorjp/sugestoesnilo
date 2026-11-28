@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
@@ -66,6 +67,7 @@ function ResetPasswordPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
       <div className="w-full max-w-sm rounded-lg border border-border bg-card p-6 shadow-xs">
+        <BrandLogo className="mb-5 max-h-12 max-w-52" />
         <h1 className="text-lg font-bold text-foreground">Nova senha</h1>
         <p className="mt-1 text-xs text-muted-foreground">
           {ready

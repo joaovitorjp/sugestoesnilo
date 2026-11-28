@@ -1,6 +1,7 @@
 export interface MatrixItem {
   id: string;
-  code: string;
+  nilo_code: string;
+  supplier_code: string;
   name: string;
   weight: string;
   image_url: string;

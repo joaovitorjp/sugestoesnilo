@@ -3,12 +3,17 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { getAppUrl, sanitizeNextPath } from "@/lib/auth-flow";
 
 export const Route = createFileRoute("/auth")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    next: sanitizeNextPath(search.next),
+  }),
   head: () => ({
     meta: [
       { title: "Entrar — Nilo Atacadista" },
@@ -24,6 +29,7 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
+  const { next } = Route.useSearch();
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,9 +38,9 @@ function AuthPage() {
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
-      if (data.user) navigate({ to: "/painel", replace: true });
+      if (data.user) navigate({ href: next, replace: true });
     });
-  }, [navigate]);
+  }, [navigate, next]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -57,19 +63,21 @@ function AuthPage() {
           toast.error("E-mail ou senha inválidos.");
           return;
         }
-        navigate({ to: "/painel", replace: true });
+        navigate({ href: next, replace: true });
       } else if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
           password,
-          options: { emailRedirectTo: `${window.location.origin}/painel` },
+          options: {
+            emailRedirectTo: getAppUrl(`/auth/callback?next=${encodeURIComponent(next)}`),
+          },
         });
         if (error) {
           toast.error(error.message);
           return;
         }
         if (data.session) {
-          navigate({ to: "/painel", replace: true });
+          navigate({ href: next, replace: true });
         } else {
           setNotice(
             "Cadastro criado! Verifique sua caixa de entrada e clique no link de confirmação para entrar.",
@@ -77,7 +85,7 @@ function AuthPage() {
         }
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-          redirectTo: `${window.location.origin}/reset-password`,
+          redirectTo: getAppUrl("/reset-password"),
         });
         if (error) {
           toast.error(error.message);
@@ -93,15 +101,17 @@ function AuthPage() {
   async function handleOAuth(provider: "google" | "lovable") {
     setLoading(true);
     try {
+      window.sessionStorage.setItem("nilo.auth.next", next);
       const result = await lovable.auth.signInWithOAuth(provider, {
-        redirect_uri: window.location.origin,
+        redirect_uri: getAppUrl("/auth/callback"),
       });
       if (result.error) {
         toast.error("Não foi possível concluir o login.");
         return;
       }
       if (result.redirected) return;
-      navigate({ to: "/painel", replace: true });
+      window.sessionStorage.removeItem("nilo.auth.next");
+      navigate({ href: next, replace: true });
     } finally {
       setLoading(false);
     }
@@ -110,14 +120,9 @@ function AuthPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
       <div className="w-full max-w-sm rounded-lg border border-border bg-card p-6 shadow-xs">
-        <div className="mb-6 flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground">
-            NA
-          </div>
-          <div>
-            <h1 className="text-lg font-bold leading-tight text-foreground">Nilo Atacadista</h1>
-            <p className="text-xs text-muted-foreground">Painel do Comprador</p>
-          </div>
+        <div className="mb-6">
+          <BrandLogo className="max-h-14 max-w-60" />
+          <p className="mt-2 text-xs text-muted-foreground">Painel do Comprador</p>
         </div>
 
         {mode !== "forgot" && (

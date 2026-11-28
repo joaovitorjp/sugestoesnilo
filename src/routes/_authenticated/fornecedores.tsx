@@ -55,7 +55,8 @@ interface SupplierRow {
 interface ProductRow {
   id: string;
   supplier_id: string;
-  code: string;
+  nilo_code: string;
+  supplier_code: string;
   name: string;
   weight: string;
   image_url: string;
@@ -78,6 +79,7 @@ function SuppliersPage() {
   // Product dialog state
   const [prodDialogOpen, setProdDialogOpen] = useState(false);
   const [editingProd, setEditingProd] = useState<ProductRow | null>(null);
+  const [prodNiloCode, setProdNiloCode] = useState("");
   const [prodCode, setProdCode] = useState("");
   const [prodName, setProdName] = useState("");
   const [prodWeight, setProdWeight] = useState("");
@@ -106,7 +108,7 @@ function SuppliersPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("supplier_products")
-        .select("id, supplier_id, code, name, weight, image_url, sort_order")
+        .select("id, supplier_id, nilo_code, supplier_code, name, weight, image_url, sort_order")
         .eq("supplier_id", activeSupplier!.id)
         .order("sort_order", { ascending: true })
         .order("created_at", { ascending: true });
@@ -161,15 +163,20 @@ function SuppliersPage() {
   const saveProductMutation = useMutation({
     mutationFn: async () => {
       if (!activeSupplier) throw new Error("Selecione um fornecedor.");
+      const cleanNiloCode = prodNiloCode.trim();
       const cleanCode = prodCode.trim();
       const cleanName = prodName.trim();
-      if (!cleanCode || !cleanName) throw new Error("Informe código e nome do produto.");
+      if (!cleanCode || !cleanName) {
+        throw new Error("Informe o código do fornecedor e o nome do produto.");
+      }
 
       if (editingProd) {
         const { error } = await supabase
           .from("supplier_products")
           .update({
             code: cleanCode,
+            nilo_code: cleanNiloCode,
+            supplier_code: cleanCode,
             name: cleanName,
             weight: prodWeight.trim(),
             image_url: prodImageUrl.trim(),
@@ -183,6 +190,8 @@ function SuppliersPage() {
           user_id: user.id,
           supplier_id: activeSupplier.id,
           code: cleanCode,
+          nilo_code: cleanNiloCode,
+          supplier_code: cleanCode,
           name: cleanName,
           weight: prodWeight.trim(),
           image_url: prodImageUrl.trim(),
@@ -206,7 +215,9 @@ function SuppliersPage() {
       const { error } = await supabase.from("supplier_products").insert({
         user_id: user.id,
         supplier_id: prod.supplier_id,
-        code: `${prod.code}-COPIA`,
+        code: `${prod.supplier_code}-COPIA`,
+        nilo_code: prod.nilo_code,
+        supplier_code: `${prod.supplier_code}-COPIA`,
         name: `${prod.name} (cópia)`,
         weight: prod.weight,
         image_url: prod.image_url,
@@ -264,7 +275,9 @@ function SuppliersPage() {
       const payload = rows.map((row, idx) => ({
         user_id: user.id,
         supplier_id: activeSupplier.id,
-        code: row.code,
+        code: row.supplier_code,
+        nilo_code: row.nilo_code,
+        supplier_code: row.supplier_code,
         name: row.name,
         weight: row.weight,
         image_url: row.image_url,
@@ -298,6 +311,7 @@ function SuppliersPage() {
 
   function openNewProduct() {
     setEditingProd(null);
+    setProdNiloCode("");
     setProdCode("");
     setProdName("");
     setProdWeight("");
@@ -307,7 +321,8 @@ function SuppliersPage() {
 
   function openEditProduct(prod: ProductRow) {
     setEditingProd(prod);
-    setProdCode(prod.code);
+    setProdNiloCode(prod.nilo_code);
+    setProdCode(prod.supplier_code);
     setProdName(prod.name);
     setProdWeight(prod.weight);
     setProdImageUrl(prod.image_url);
@@ -439,7 +454,8 @@ function SuppliersPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-14">Foto</TableHead>
-                    <TableHead className="w-28">Código</TableHead>
+                    <TableHead className="w-28">Código Nilo</TableHead>
+                    <TableHead className="w-32">Cód. fornecedor</TableHead>
                     <TableHead>Produto</TableHead>
                     <TableHead className="w-28">Gramatura</TableHead>
                     <TableHead className="w-32 text-right">Ações</TableHead>
@@ -448,13 +464,13 @@ function SuppliersPage() {
                 <TableBody>
                   {loadingProducts ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
                         Carregando produtos...
                       </TableCell>
                     </TableRow>
                   ) : products.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
                         Nenhum produto no mix de {activeSupplier.name}. Inclua manualmente ou importe
                         uma planilha Excel.
                       </TableCell>
@@ -466,7 +482,10 @@ function SuppliersPage() {
                           <ProductThumb src={prod.image_url} alt={prod.name} size="sm" />
                         </TableCell>
                         <TableCell className="font-mono text-xs font-semibold">
-                          {prod.code}
+                          {prod.nilo_code || "-"}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs font-semibold">
+                          {prod.supplier_code}
                         </TableCell>
                         <TableCell className="font-medium text-foreground">{prod.name}</TableCell>
                         <TableCell className="text-sm text-muted-foreground">
@@ -575,24 +594,33 @@ function SuppliersPage() {
           >
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="prod-code">Código</Label>
+                <Label htmlFor="prod-nilo-code">Código Nilo (opcional)</Label>
+                <Input
+                  id="prod-nilo-code"
+                  value={prodNiloCode}
+                  onChange={(e) => setProdNiloCode(e.target.value)}
+                  placeholder="10421"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="prod-code">Código do fornecedor</Label>
                 <Input
                   id="prod-code"
                   required
                   value={prodCode}
                   onChange={(e) => setProdCode(e.target.value)}
-                  placeholder="10421"
+                  placeholder="SEA-900"
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="prod-weight">Gramatura</Label>
-                <Input
-                  id="prod-weight"
-                  value={prodWeight}
-                  onChange={(e) => setProdWeight(e.target.value)}
-                  placeholder="Ex.: 5kg, 400g"
-                />
-              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="prod-weight">Gramatura</Label>
+              <Input
+                id="prod-weight"
+                value={prodWeight}
+                onChange={(e) => setProdWeight(e.target.value)}
+                placeholder="Ex.: 5kg, 400g"
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="prod-name">Nome do Produto</Label>

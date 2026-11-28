@@ -8,6 +8,7 @@ import {
   Copy,
   ExternalLink,
   FileDown,
+  FileSpreadsheet,
   Lock,
   Plus,
   Radio,
@@ -48,6 +49,7 @@ import {
   type MatrixResponse,
 } from "@/lib/round-math";
 import { downloadRoundPdf } from "@/lib/pdf-export";
+import { downloadRoundExcel } from "@/lib/excel-export";
 
 export const Route = createFileRoute("/_authenticated/sugestoes/$roundId")({
   head: () => ({
@@ -91,6 +93,7 @@ function RoundMatrixPage() {
   const queryClient = useQueryClient();
 
   const [addItemOpen, setAddItemOpen] = useState(false);
+  const [newNiloCode, setNewNiloCode] = useState("");
   const [newCode, setNewCode] = useState("");
   const [newName, setNewName] = useState("");
   const [newWeight, setNewWeight] = useState("");
@@ -111,7 +114,7 @@ function RoundMatrixPage() {
       const [itemsRes, linksRes, responsesRes, branchesRes] = await Promise.all([
         supabase
           .from("round_items")
-          .select("id, code, name, weight, image_url, sort_order")
+          .select("id, nilo_code, supplier_code, name, weight, image_url, sort_order")
           .eq("round_id", roundId)
           .order("sort_order", { ascending: true })
           .order("created_at", { ascending: true }),
@@ -205,14 +208,17 @@ function RoundMatrixPage() {
   const addItemMutation = useMutation({
     mutationFn: async () => {
       const code = newCode.trim();
+      const niloCode = newNiloCode.trim();
       const name = newName.trim();
-      if (!code || !name) throw new Error("Informe código e nome do produto.");
+      if (!code || !name) throw new Error("Informe o código do fornecedor e o nome do produto.");
       const nextOrder =
         data && data.items.length > 0 ? Math.max(...data.items.map((i) => i.sort_order)) + 1 : 0;
       const { error } = await supabase.from("round_items").insert({
         round_id: roundId,
         user_id: user.id,
         code,
+        nilo_code: niloCode,
+        supplier_code: code,
         name,
         weight: newWeight.trim(),
         image_url: newImage.trim(),
@@ -223,6 +229,7 @@ function RoundMatrixPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["round-detail", roundId] });
       setAddItemOpen(false);
+      setNewNiloCode("");
       setNewCode("");
       setNewName("");
       setNewWeight("");
@@ -239,7 +246,9 @@ function RoundMatrixPage() {
       const { error } = await supabase.from("round_items").insert({
         round_id: roundId,
         user_id: user.id,
-        code: `${item.code}-COPIA`,
+        code: `${item.supplier_code}-COPIA`,
+        nilo_code: item.nilo_code,
+        supplier_code: `${item.supplier_code}-COPIA`,
         name: `${item.name} (cópia)`,
         weight: item.weight,
         image_url: item.image_url,
@@ -304,7 +313,9 @@ function RoundMatrixPage() {
           data.items.map((i) => ({
             round_id: newRound.id,
             user_id: user.id,
-            code: i.code,
+            code: i.supplier_code,
+            nilo_code: i.nilo_code,
+            supplier_code: i.supplier_code,
             name: i.name,
             weight: i.weight,
             image_url: i.image_url,
@@ -416,6 +427,25 @@ function RoundMatrixPage() {
             Baixar PDF
           </Button>
           <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              downloadRoundExcel({
+                title: round.title,
+                supplierName: round.supplierName,
+                status: round.status,
+                createdAt: round.created_at,
+                closedAt: round.closed_at,
+                items,
+                branchLinks,
+                responses,
+              })
+            }
+          >
+            <FileSpreadsheet className="mr-1.5 h-4 w-4" />
+            Baixar Excel
+          </Button>
+          <Button
             variant={isOpen ? "destructive" : "default"}
             size="sm"
             disabled={toggleStatusMutation.isPending}
@@ -506,7 +536,8 @@ function RoundMatrixPage() {
           <TableHeader>
             <TableRow className="bg-surface-subtle">
               <TableHead className="w-12">Foto</TableHead>
-              <TableHead className="w-24">Código</TableHead>
+              <TableHead className="w-24">Código Nilo</TableHead>
+              <TableHead className="w-28">Cód. fornecedor</TableHead>
               <TableHead className="min-w-48">Produto</TableHead>
               <TableHead className="w-24">Gramatura</TableHead>
               {branchLinks.map((link) => (
@@ -531,7 +562,7 @@ function RoundMatrixPage() {
             {items.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={branchLinks.length + 6}
+                  colSpan={branchLinks.length + 7}
                   className="py-10 text-center text-sm text-muted-foreground"
                 >
                   Nenhum item nesta sugestão. Clique em &ldquo;Incluir Item&rdquo; para adicionar.
@@ -545,7 +576,12 @@ function RoundMatrixPage() {
                     <TableCell>
                       <ProductThumb src={item.image_url} alt={item.name} size="sm" />
                     </TableCell>
-                    <TableCell className="font-mono text-xs font-semibold">{item.code}</TableCell>
+                    <TableCell className="font-mono text-xs font-semibold">
+                      {item.nilo_code || "-"}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs font-semibold">
+                      {item.supplier_code}
+                    </TableCell>
                     <TableCell className="font-medium text-foreground">{item.name}</TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {item.weight || "-"}
@@ -605,7 +641,7 @@ function RoundMatrixPage() {
           {items.length > 0 && (
             <TableFooter>
               <TableRow>
-                <TableCell colSpan={4} className="font-bold text-foreground">
+                <TableCell colSpan={5} className="font-bold text-foreground">
                   TOTAL POR FILIAL (CAIXAS)
                 </TableCell>
                 {branchLinks.map((link) => (
@@ -641,24 +677,33 @@ function RoundMatrixPage() {
           >
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="ri-code">Código</Label>
+                <Label htmlFor="ri-nilo-code">Código Nilo (opcional)</Label>
+                <Input
+                  id="ri-nilo-code"
+                  value={newNiloCode}
+                  onChange={(e) => setNewNiloCode(e.target.value)}
+                  placeholder="10421"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ri-code">Código do fornecedor</Label>
                 <Input
                   id="ri-code"
                   required
                   value={newCode}
                   onChange={(e) => setNewCode(e.target.value)}
-                  placeholder="10421"
+                  placeholder="SEA-900"
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ri-weight">Gramatura</Label>
-                <Input
-                  id="ri-weight"
-                  value={newWeight}
-                  onChange={(e) => setNewWeight(e.target.value)}
-                  placeholder="5kg"
-                />
-              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ri-weight">Gramatura</Label>
+              <Input
+                id="ri-weight"
+                value={newWeight}
+                onChange={(e) => setNewWeight(e.target.value)}
+                placeholder="5kg"
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="ri-name">Nome do Produto</Label>

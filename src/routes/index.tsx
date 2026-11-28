@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowRight, ClipboardList, FileSpreadsheet, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/BrandLogo";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/")({
@@ -41,14 +42,9 @@ function Index() {
   return (
     <main className="flex min-h-screen flex-col justify-between bg-background px-6 py-10">
       <header className="mx-auto flex w-full max-w-4xl items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground">
-            NA
-          </div>
-          <div>
-            <p className="font-semibold leading-tight text-foreground">Nilo Atacadista</p>
-            <p className="text-xs text-muted-foreground">Central de Compras · Perecíveis</p>
-          </div>
+        <div>
+          <BrandLogo className="max-h-11 max-w-48 sm:max-w-56" />
+          <p className="mt-1 text-xs text-muted-foreground">Central de Compras · Perecíveis</p>
         </div>
         <Button asChild size="sm" disabled={checking}>
           <Link to="/auth">Entrar no painel</Link>
@@ -81,7 +77,7 @@ function Index() {
             <FileSpreadsheet className="h-5 w-5 text-primary" />
             <h2 className="text-base font-semibold text-foreground">Mix via Excel</h2>
             <p className="text-sm text-muted-foreground">
-              Importe código, nome, gramatura e foto de cada fornecedor em segundos.
+              Importe código Nilo, código do fornecedor, nome, gramatura e foto em segundos.
             </p>
           </div>
           <div className="space-y-1.5">
@@ -93,9 +89,9 @@ function Index() {
           </div>
           <div className="space-y-1.5">
             <ClipboardList className="h-5 w-5 text-primary" />
-            <h2 className="text-base font-semibold text-foreground">Grade e PDF</h2>
+            <h2 className="text-base font-semibold text-foreground">Grade, PDF e Excel</h2>
             <p className="text-sm text-muted-foreground">
-              Visualize todas as lojas lado a lado, encerre a rodada e baixe o PDF.
+              Visualize todas as lojas lado a lado, encerre a rodada e baixe PDF ou Excel.
             </p>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { CheckCircle2, Lock, Minus, Package, Plus, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -143,8 +144,9 @@ function BranchFormBody({
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-4 py-4">
           <div>
+            <BrandLogo className="mb-2 max-h-9 max-w-48" />
             <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-              Nilo Atacadista · Sugestão de Pedido
+              Sugestão de Pedido
             </p>
             <h1 className="mt-0.5 text-xl font-bold text-foreground">
               {initialForm.supplierName} — {initialForm.roundTitle}
@@ -216,8 +218,13 @@ function BranchFormBody({
                     <div className="min-w-0">
                       <p className="font-medium leading-snug text-foreground">{item.name}</p>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        {item.niloCode && (
+                          <span className="font-mono font-medium text-foreground">
+                            Nilo: {item.niloCode}
+                          </span>
+                        )}
                         <span className="font-mono font-medium text-foreground">
-                          Cód. {item.code}
+                          Fornecedor: {item.supplierCode}
                         </span>
                         {item.weight && <span>· {item.weight}</span>}
                       </div>

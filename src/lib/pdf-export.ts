@@ -51,7 +51,8 @@ export function downloadRoundPdf(payload: RoundPdfPayload) {
 
   const head = [
     [
-      "Código",
+      "Código Nilo",
+      "Cód. fornecedor",
       "Produto",
       "Gramatura",
       ...payload.branchLinks.map((b) => b.branch_code || b.branch_name),
@@ -65,17 +66,16 @@ export function downloadRoundPdf(payload: RoundPdfPayload) {
       return qty > 0 ? String(qty) : "-";
     });
     const total = computeItemTotal(item.id, payload.branchLinks, lookup);
-    return [item.code, item.name, item.weight || "-", ...qtyCells, String(total)];
+    return [item.nilo_code || "-", item.supplier_code || "-", item.name, item.weight || "-", ...qtyCells, String(total)];
   });
 
   const foot = [
     [
       "",
+      "",
       "TOTAL DE CAIXAS",
       "",
-      ...payload.branchLinks.map((link) =>
-        String(computeBranchTotal(link.id, payload.items, lookup)),
-      ),
+      ...payload.branchLinks.map((link) => String(computeBranchTotal(link.id, payload.items, lookup))),
       String(computeGrandTotal(payload.items, payload.branchLinks, lookup)),
     ],
   ];
@@ -86,13 +86,14 @@ export function downloadRoundPdf(payload: RoundPdfPayload) {
     body,
     foot,
     theme: "grid",
-    styles: { fontSize: 8.5, cellPadding: 2.2, valign: "middle" },
+    styles: { fontSize: 8, cellPadding: 2, valign: "middle" },
     headStyles: { fillColor: [30, 72, 138], textColor: 255, fontStyle: "bold" },
     footStyles: { fillColor: [235, 241, 250], textColor: [20, 35, 60], fontStyle: "bold" },
     columnStyles: {
-      0: { cellWidth: 22, fontStyle: "bold" },
-      1: { cellWidth: "auto" },
-      2: { cellWidth: 22 },
+      0: { cellWidth: 20, fontStyle: "bold" },
+      1: { cellWidth: 23, fontStyle: "bold" },
+      2: { cellWidth: "auto" },
+      3: { cellWidth: 19 },
     },
   });
 

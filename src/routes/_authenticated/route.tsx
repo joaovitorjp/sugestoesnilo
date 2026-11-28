@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Building2, ClipboardList, LogOut, PackageSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/BrandLogo";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -36,14 +37,8 @@ function AuthenticatedLayout() {
       <header className="sticky top-0 z-30 border-b border-border bg-card">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-6">
-            <Link to="/painel" className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground">
-                NA
-              </div>
-              <div className="hidden sm:block">
-                <p className="text-sm font-bold leading-tight text-foreground">Nilo Atacadista</p>
-                <p className="text-[11px] text-muted-foreground">Sugestões de Pedido</p>
-              </div>
+            <Link to="/painel" className="flex items-center" aria-label="Nilo Atacadista — Sugestões">
+              <BrandLogo className="max-h-8 max-w-40 sm:max-h-9 sm:max-w-44" />
             </Link>
 
             <nav className="flex items-center gap-1" aria-label="Navegação principal">

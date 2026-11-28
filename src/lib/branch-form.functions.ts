@@ -28,7 +28,8 @@ export interface PublicBranchFormData {
   supplierName: string;
   items: Array<{
     id: string;
-    code: string;
+    niloCode: string;
+    supplierCode: string;
     name: string;
     weight: string;
     imageUrl: string;
@@ -61,7 +62,7 @@ export const getBranchFormByToken = createServerFn({ method: "GET" })
       supabaseAdmin.from("suppliers").select("name").eq("id", round.supplier_id).maybeSingle(),
       supabaseAdmin
         .from("round_items")
-        .select("id, code, name, weight, image_url, sort_order")
+        .select("id, nilo_code, supplier_code, name, weight, image_url, sort_order")
         .eq("round_id", round.id)
         .order("sort_order", { ascending: true })
         .order("created_at", { ascending: true }),
@@ -89,7 +90,8 @@ export const getBranchFormByToken = createServerFn({ method: "GET" })
         }
         return {
           id: item.id,
-          code: item.code,
+          niloCode: item.nilo_code,
+          supplierCode: item.supplier_code,
           name: item.name,
           weight: item.weight,
           imageUrl,

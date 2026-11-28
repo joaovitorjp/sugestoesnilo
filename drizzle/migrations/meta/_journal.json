@@ -15,6 +15,13 @@
       "when": 1795798497323,
       "tag": "0001_product_images_storage_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795861799350,
+      "tag": "0002_add_nilo_and_supplier_product_codes",
+      "breakpoints": true
     }
   ]
 }

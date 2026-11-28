@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Copy, FileDown, Lock, Plus, Trash2 } from "lucide-react";
+import { Copy, FileDown, FileSpreadsheet, Lock, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { downloadRoundPdf } from "@/lib/pdf-export";
+import { downloadRoundExcel } from "@/lib/excel-export";
 
 export const Route = createFileRoute("/_authenticated/painel")({
   head: () => ({
@@ -136,7 +137,7 @@ function RoundsListPage() {
 
       const { data: products, error: prodErr } = await supabase
         .from("supplier_products")
-        .select("id, code, name, weight, image_url, sort_order")
+        .select("id, code, nilo_code, supplier_code, name, weight, image_url, sort_order")
         .eq("supplier_id", supplierId)
         .order("sort_order", { ascending: true })
         .order("created_at", { ascending: true });
@@ -160,7 +161,9 @@ function RoundsListPage() {
             round_id: round.id,
             user_id: user.id,
             product_id: p.id,
-            code: p.code,
+            code: p.supplier_code,
+            nilo_code: p.nilo_code,
+            supplier_code: p.supplier_code,
             name: p.name,
             weight: p.weight,
             image_url: p.image_url,
@@ -212,7 +215,7 @@ function RoundsListPage() {
       const [itemsRes, linksRes] = await Promise.all([
         supabase
           .from("round_items")
-          .select("product_id, code, name, weight, image_url, sort_order")
+          .select("product_id, code, nilo_code, supplier_code, name, weight, image_url, sort_order")
           .eq("round_id", source.id)
           .order("sort_order", { ascending: true }),
         supabase
@@ -239,7 +242,9 @@ function RoundsListPage() {
             round_id: newRound.id,
             user_id: user.id,
             product_id: i.product_id,
-            code: i.code,
+            code: i.supplier_code,
+            nilo_code: i.nilo_code,
+            supplier_code: i.supplier_code,
             name: i.name,
             weight: i.weight,
             image_url: i.image_url,
@@ -280,11 +285,11 @@ function RoundsListPage() {
     },
   });
 
-  async function handleQuickPdf(round: RoundSummary) {
+  async function getRoundExportPayload(round: RoundSummary) {
     const [itemsRes, linksRes, responsesRes] = await Promise.all([
       supabase
         .from("round_items")
-        .select("id, code, name, weight, image_url")
+        .select("id, nilo_code, supplier_code, name, weight, image_url")
         .eq("round_id", round.id)
         .order("sort_order", { ascending: true }),
       supabase
@@ -296,7 +301,9 @@ function RoundsListPage() {
         .select("round_item_id, branch_link_id, quantity")
         .eq("round_id", round.id),
     ]);
-    downloadRoundPdf({
+    const firstError = itemsRes.error ?? linksRes.error ?? responsesRes.error;
+    if (firstError) throw firstError;
+    return {
       title: round.title,
       supplierName: round.suppliers?.name ?? "Fornecedor",
       status: round.status,
@@ -305,7 +312,17 @@ function RoundsListPage() {
       items: itemsRes.data ?? [],
       branchLinks: linksRes.data ?? [],
       responses: responsesRes.data ?? [],
-    });
+    };
+  }
+
+  async function handleQuickExport(round: RoundSummary, format: "pdf" | "excel") {
+    try {
+      const payload = await getRoundExportPayload(round);
+      if (format === "pdf") downloadRoundPdf(payload);
+      else downloadRoundExcel(payload);
+    } catch {
+      toast.error("Não foi possível preparar o download. Tente novamente.");
+    }
   }
 
   const filtered = rounds.filter((r) => (statusFilter === "all" ? true : r.status === statusFilter));
@@ -409,11 +426,20 @@ function RoundsListPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => handleQuickPdf(round)}
-                    title="Baixar PDF"
+                    onClick={() => handleQuickExport(round, "pdf")}
+                    title="Baixar respostas em PDF"
                   >
                     <FileDown className="mr-1 h-4 w-4" />
                     PDF
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleQuickExport(round, "excel")}
+                    title="Baixar respostas em Excel"
+                  >
+                    <FileSpreadsheet className="mr-1 h-4 w-4" />
+                    Excel
                   </Button>
                   <Button
                     variant="outline"

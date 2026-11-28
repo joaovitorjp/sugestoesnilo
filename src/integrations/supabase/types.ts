@@ -102,9 +102,11 @@ export type Database = {
           id: string
           image_url: string
           name: string
+          nilo_code: string
           product_id: string | null
           round_id: string
           sort_order: number
+          supplier_code: string
           user_id: string
           weight: string
         }
@@ -114,9 +116,11 @@ export type Database = {
           id?: string
           image_url?: string
           name: string
+          nilo_code?: string
           product_id?: string | null
           round_id: string
           sort_order?: number
+          supplier_code?: string
           user_id: string
           weight?: string
         }
@@ -126,9 +130,11 @@ export type Database = {
           id?: string
           image_url?: string
           name?: string
+          nilo_code?: string
           product_id?: string | null
           round_id?: string
           sort_order?: number
+          supplier_code?: string
           user_id?: string
           weight?: string
         }
@@ -246,7 +252,9 @@ export type Database = {
           id: string
           image_url: string
           name: string
+          nilo_code: string
           sort_order: number
+          supplier_code: string
           supplier_id: string
           user_id: string
           weight: string
@@ -257,7 +265,9 @@ export type Database = {
           id?: string
           image_url?: string
           name: string
+          nilo_code?: string
           sort_order?: number
+          supplier_code?: string
           supplier_id: string
           user_id: string
           weight?: string
@@ -268,7 +278,9 @@ export type Database = {
           id?: string
           image_url?: string
           name?: string
+          nilo_code?: string
           sort_order?: number
+          supplier_code?: string
           supplier_id?: string
           user_id?: string
           weight?: string
