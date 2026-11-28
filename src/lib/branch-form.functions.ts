@@ -100,15 +100,25 @@ export const getBranchFormByToken = createServerFn({ method: "GET" })
     if (!parsed.success) throw new Error("O formulário recebido é inválido.");
     const form = parsed.data;
 
+    const hasStorageImages = form.items.some((item) => item.imageUrl.startsWith("storage:"));
+    const storageClient =
+      hasStorageImages && process.env["SUPABASE_SERVICE_ROLE_KEY"]
+        ? (await import("@/integrations/supabase/client.server")).supabaseAdmin
+        : null;
+
     const items = await Promise.all(
       form.items.map(async (item) => {
         let imageUrl = item.imageUrl;
         if (imageUrl.startsWith("storage:")) {
-          const storagePath = imageUrl.slice("storage:".length);
-          const { data: signed } = await supabase.storage
-            .from("product-images")
-            .createSignedUrl(storagePath, 60 * 60 * 6);
-          imageUrl = signed?.signedUrl ?? "";
+          if (storageClient) {
+            const storagePath = imageUrl.slice("storage:".length);
+            const { data: signed } = await storageClient.storage
+              .from("product-images")
+              .createSignedUrl(storagePath, 60 * 60 * 6);
+            imageUrl = signed?.signedUrl ?? "";
+          } else {
+            imageUrl = "";
+          }
         }
         return { ...item, imageUrl };
       }),
