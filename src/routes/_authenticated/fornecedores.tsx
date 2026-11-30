@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { Copy, Download, FileSpreadsheet, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { Copy, Download, FileSpreadsheet, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,9 +22,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ProductThumb } from "@/components/ProductThumb";
+import { ProductImageField } from "@/components/ProductImageField";
 import { supabase } from "@/integrations/supabase/client";
 import { downloadExcelTemplate, parseExcelFile } from "@/lib/excel-import";
-import { uploadProductImage } from "@/lib/storage-images";
 
 export const Route = createFileRoute("/_authenticated/fornecedores")({
   head: () => ({
@@ -84,7 +84,6 @@ function SuppliersPage() {
   const [prodName, setProdName] = useState("");
   const [prodWeight, setProdWeight] = useState("");
   const [prodImageUrl, setProdImageUrl] = useState("");
-  const [uploadingImg, setUploadingImg] = useState(false);
   const [importingExcel, setImportingExcel] = useState(false);
 
   const { data: suppliers = [], isLoading: loadingSuppliers } = useQuery({
@@ -243,22 +242,6 @@ function SuppliersPage() {
     },
     onError: () => toast.error("Não foi possível excluir o item."),
   });
-
-  async function handleImageFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingImg(true);
-    try {
-      const storageRef = await uploadProductImage(file, user.id);
-      setProdImageUrl(storageRef);
-      toast.success("Foto enviada.");
-    } catch {
-      toast.error("Não foi possível enviar a foto.");
-    } finally {
-      setUploadingImg(false);
-      e.target.value = "";
-    }
-  }
 
   async function handleExcelUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -632,36 +615,17 @@ function SuppliersPage() {
                 placeholder="Ex.: Linguiça Toscana Frescal"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="prod-img-url">Foto do Produto (enviar arquivo ou colar URL)</Label>
-              <div className="flex items-center gap-3">
-                <ProductThumb src={prodImageUrl} alt={prodName || "Produto"} size="md" />
-                <div className="flex-1 space-y-2">
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted">
-                    <Upload className="h-3.5 w-3.5" />
-                    {uploadingImg ? "Enviando..." : "Enviar imagem"}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      disabled={uploadingImg}
-                      onChange={handleImageFileChange}
-                    />
-                  </label>
-                  <Input
-                    id="prod-img-url"
-                    value={prodImageUrl.startsWith("storage:") ? "" : prodImageUrl}
-                    onChange={(e) => setProdImageUrl(e.target.value)}
-                    placeholder="Ou cole https://..."
-                  />
-                </div>
-              </div>
-            </div>
+            <ProductImageField
+              value={prodImageUrl}
+              alt={prodName || "Produto"}
+              onChange={setProdImageUrl}
+              disabled={saveProductMutation.isPending}
+            />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setProdDialogOpen(false)}>
                 Cancelar
               </Button>
-              <Button type="submit" disabled={saveProductMutation.isPending || uploadingImg}>
+              <Button type="submit" disabled={saveProductMutation.isPending}>
                 Salvar
               </Button>
             </DialogFooter>

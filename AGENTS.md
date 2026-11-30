@@ -36,3 +36,6 @@ use the editor.
 ## Branch response signatures
 - Capture signatures with signature_pad and persist validated normalized vector strokes on the branch response link; this keeps drawings scalable for touch screens and PDFs without public image storage.
 - Enforce signed submissions in both the server validator and database RPC, rejecting the legacy unsigned RPC; this prevents bypassing the required confirmation through older clients.
+
+## Product images
+- Store product photos directly in `supplier_products.image_url` and `round_items.image_url` as compact resized base64 WebP/JPEG data URLs (via `ProductImageField` file attach or clipboard paste) instead of external links or private storage buckets, so images render reliably on Netlify and in public branch forms without external dependencies.

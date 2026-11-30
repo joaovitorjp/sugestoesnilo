@@ -37,6 +37,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ProductThumb } from "@/components/ProductThumb";
+import { ProductImageField } from "@/components/ProductImageField";
 import { supabase } from "@/integrations/supabase/client";
 import {
   buildQuantityLookup,
@@ -715,15 +716,12 @@ function RoundMatrixPage() {
                 placeholder="Ex.: Peito de Frango Congelado"
               />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="ri-image">URL da Foto (opcional)</Label>
-              <Input
-                id="ri-image"
-                value={newImage}
-                onChange={(e) => setNewImage(e.target.value)}
-                placeholder="https://..."
-              />
-            </div>
+            <ProductImageField
+              value={newImage}
+              alt={newName || "Produto"}
+              onChange={setNewImage}
+              disabled={addItemMutation.isPending}
+            />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setAddItemOpen(false)}>
                 Cancelar
