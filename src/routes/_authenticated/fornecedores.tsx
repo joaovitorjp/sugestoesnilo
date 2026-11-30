@@ -25,6 +25,11 @@ import { ProductThumb } from "@/components/ProductThumb";
 import { ProductImageField } from "@/components/ProductImageField";
 import { supabase } from "@/integrations/supabase/client";
 import { downloadExcelTemplate, parseExcelFile } from "@/lib/excel-import";
+import {
+  formatBrazilianPhone,
+  normalizeBrazilianWhatsApp,
+  validateOptionalWhatsApp,
+} from "@/lib/whatsapp-share";
 
 export const Route = createFileRoute("/_authenticated/fornecedores")({
   head: () => ({
@@ -50,6 +55,7 @@ interface SupplierRow {
   id: string;
   name: string;
   rep_name: string;
+  whatsapp: string;
 }
 
 interface ProductRow {
@@ -75,6 +81,7 @@ function SuppliersPage() {
   const [editingSup, setEditingSup] = useState<SupplierRow | null>(null);
   const [supName, setSupName] = useState("");
   const [supRep, setSupRep] = useState("");
+  const [supWhatsapp, setSupWhatsapp] = useState("");
 
   // Product dialog state
   const [prodDialogOpen, setProdDialogOpen] = useState(false);
@@ -91,7 +98,7 @@ function SuppliersPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("suppliers")
-        .select("id, name, rep_name")
+        .select("id, name, rep_name, whatsapp")
         .order("name", { ascending: true });
       if (error) throw error;
       return data as SupplierRow[];
@@ -120,17 +127,25 @@ function SuppliersPage() {
     mutationFn: async () => {
       const cleanName = supName.trim();
       if (!cleanName) throw new Error("Informe o nome do fornecedor/marca.");
+      const whatsappError = validateOptionalWhatsApp(supWhatsapp);
+      if (whatsappError) throw new Error(whatsappError);
+      const normalizedWhatsapp = normalizeBrazilianWhatsApp(supWhatsapp);
       if (editingSup) {
         const { error } = await supabase
           .from("suppliers")
-          .update({ name: cleanName, rep_name: supRep.trim() })
+          .update({ name: cleanName, rep_name: supRep.trim(), whatsapp: normalizedWhatsapp })
           .eq("id", editingSup.id);
         if (error) throw error;
         return editingSup.id;
       } else {
         const { data, error } = await supabase
           .from("suppliers")
-          .insert({ user_id: user.id, name: cleanName, rep_name: supRep.trim() })
+          .insert({
+            user_id: user.id,
+            name: cleanName,
+            rep_name: supRep.trim(),
+            whatsapp: normalizedWhatsapp,
+          })
           .select("id")
           .single();
         if (error) throw error;
@@ -282,6 +297,7 @@ function SuppliersPage() {
     setEditingSup(null);
     setSupName("");
     setSupRep("");
+    setSupWhatsapp("");
     setSupDialogOpen(true);
   }
 
@@ -289,6 +305,7 @@ function SuppliersPage() {
     setEditingSup(sup);
     setSupName(sup.name);
     setSupRep(sup.rep_name);
+    setSupWhatsapp(formatBrazilianPhone(sup.whatsapp));
     setSupDialogOpen(true);
   }
 
@@ -351,6 +368,11 @@ function SuppliersPage() {
                       {sup.rep_name && (
                         <p className="truncate text-xs text-muted-foreground">
                           Rep.: {sup.rep_name}
+                        </p>
+                      )}
+                      {sup.whatsapp && (
+                        <p className="truncate text-xs text-muted-foreground">
+                          WhatsApp: {formatBrazilianPhone(sup.whatsapp)}
                         </p>
                       )}
                     </button>
@@ -549,6 +571,20 @@ function SuppliersPage() {
                 onChange={(e) => setSupRep(e.target.value)}
                 placeholder="Ex.: Marcos Silva"
               />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sup-whatsapp">WhatsApp (opcional)</Label>
+              <Input
+                id="sup-whatsapp"
+                type="tel"
+                inputMode="tel"
+                value={supWhatsapp}
+                onChange={(e) => setSupWhatsapp(e.target.value)}
+                placeholder="Ex.: (11) 99999-9999"
+              />
+              <p className="text-xs text-muted-foreground">
+                Informe com DDD para enviar os links das sugestões diretamente pelo WhatsApp.
+              </p>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setSupDialogOpen(false)}>

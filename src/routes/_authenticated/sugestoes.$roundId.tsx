@@ -10,6 +10,7 @@ import {
   FileDown,
   FileSpreadsheet,
   Lock,
+  MessageCircle,
   Plus,
   Radio,
   Trash2,
@@ -51,6 +52,12 @@ import {
 } from "@/lib/round-math";
 import { downloadRoundPdf } from "@/lib/pdf-export";
 import { downloadRoundExcel } from "@/lib/excel-export";
+import {
+  buildAllBranchesWhatsAppMessage,
+  buildBranchWhatsAppMessage,
+  buildWhatsAppUrl,
+  formatBrazilianPhone,
+} from "@/lib/whatsapp-share";
 
 export const Route = createFileRoute("/_authenticated/sugestoes/$roundId")({
   head: () => ({
@@ -81,6 +88,8 @@ interface RoundDetailData {
     closed_at: string | null;
     supplier_id: string;
     supplierName: string;
+    supplierRepName: string;
+    supplierWhatsapp: string;
   };
   items: Array<MatrixItem & { sort_order: number }>;
   branchLinks: MatrixBranchLink[];
@@ -106,7 +115,7 @@ function RoundMatrixPage() {
     queryFn: async () => {
       const { data: round, error } = await supabase
         .from("suggestion_rounds")
-        .select("id, title, status, created_at, closed_at, supplier_id, suppliers(name)")
+        .select("id, title, status, created_at, closed_at, supplier_id, suppliers(name, rep_name, whatsapp)")
         .eq("id", roundId)
         .maybeSingle();
       if (error) throw error;
@@ -138,7 +147,11 @@ function RoundMatrixPage() {
         (a, b) => (branchOrder.get(a.branch_id) ?? 999) - (branchOrder.get(b.branch_id) ?? 999),
       );
 
-      const supObj = round.suppliers as unknown as { name: string } | null;
+      const supObj = round.suppliers as unknown as {
+        name: string;
+        rep_name: string;
+        whatsapp: string;
+      } | null;
       return {
         round: {
           id: round.id,
@@ -148,6 +161,8 @@ function RoundMatrixPage() {
           closed_at: round.closed_at,
           supplier_id: round.supplier_id,
           supplierName: supObj?.name ?? "Fornecedor",
+          supplierRepName: supObj?.rep_name ?? "",
+          supplierWhatsapp: supObj?.whatsapp ?? "",
         },
         items: itemsRes.data ?? [],
         branchLinks: sortedLinks,
@@ -350,6 +365,47 @@ function RoundMatrixPage() {
     toast.success(`Link da filial "${link.branch_name}" copiado!`);
   }
 
+  function shareBranchWhatsApp(link: MatrixBranchLink) {
+    if (!data) return;
+    const { round } = data;
+    const linkUrl = `${window.location.origin}/p/${link.token}`;
+    const message = buildBranchWhatsAppMessage({
+      supplierName: round.supplierName,
+      repName: round.supplierRepName,
+      roundTitle: round.title,
+      branchName: link.branch_name,
+      branchCode: link.branch_code,
+      createdAt: round.created_at,
+      linkUrl,
+    });
+    const waUrl = buildWhatsAppUrl(round.supplierWhatsapp, message);
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+    if (!round.supplierWhatsapp) {
+      toast.info("WhatsApp aberto para escolher o contato. Você pode salvar o número em Fornecedores.");
+    }
+  }
+
+  function shareAllBranchesWhatsApp() {
+    if (!data || data.branchLinks.length === 0) return;
+    const { round, branchLinks } = data;
+    const message = buildAllBranchesWhatsAppMessage({
+      supplierName: round.supplierName,
+      repName: round.supplierRepName,
+      roundTitle: round.title,
+      createdAt: round.created_at,
+      branches: branchLinks.map((link) => ({
+        branchName: link.branch_name,
+        branchCode: link.branch_code,
+        linkUrl: `${window.location.origin}/p/${link.token}`,
+      })),
+    });
+    const waUrl = buildWhatsAppUrl(round.supplierWhatsapp, message);
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+    if (!round.supplierWhatsapp) {
+      toast.info("WhatsApp aberto para escolher o contato. Você pode salvar o número em Fornecedores.");
+    }
+  }
+
   if (isLoading) {
     return <p className="py-10 text-sm text-muted-foreground">Carregando grade da sugestão...</p>;
   }
@@ -469,10 +525,32 @@ function RoundMatrixPage() {
 
       {/* Links por Filial */}
       <div className="rounded-lg border border-border bg-card p-4">
-        <h2 className="text-sm font-semibold text-foreground">
-          Links de preenchimento por filial ({branchLinks.filter((l) => l.submitted_at).length}/
-          {branchLinks.length} responderam)
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">
+              Links de preenchimento por filial ({branchLinks.filter((l) => l.submitted_at).length}/
+              {branchLinks.length} responderam)
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              {round.supplierWhatsapp ? (
+                <>WhatsApp do fornecedor: {formatBrazilianPhone(round.supplierWhatsapp)}</>
+              ) : (
+                <>
+                  Nenhum WhatsApp cadastrado para {round.supplierName}.{" "}
+                  <Link to="/fornecedores" className="underline hover:text-foreground">
+                    Cadastrar contato
+                  </Link>
+                </>
+              )}
+            </p>
+          </div>
+          {branchLinks.length > 0 && (
+            <Button variant="outline" size="sm" onClick={shareAllBranchesWhatsApp}>
+              <MessageCircle className="mr-1.5 h-4 w-4 text-success" />
+              Enviar todos no WhatsApp
+            </Button>
+          )}
+        </div>
         <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {branchLinks.map((link) => {
             const responded = Boolean(link.submitted_at);
@@ -503,6 +581,16 @@ function RoundMatrixPage() {
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-7 w-7 text-success hover:text-success"
+                    title="Compartilhar no WhatsApp"
+                    aria-label={`Compartilhar link de ${link.branch_name} no WhatsApp`}
+                    onClick={() => shareBranchWhatsApp(link)}
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                  </Button>
                   <Button
                     variant="outline"
                     size="icon"
