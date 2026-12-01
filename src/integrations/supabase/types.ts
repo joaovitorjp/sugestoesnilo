@@ -23,6 +23,7 @@ export type Database = {
           sort_order: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           code?: string
           created_at?: string
@@ -55,6 +56,7 @@ export type Database = {
           token: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           branch_code?: string
           branch_id: string
@@ -113,6 +115,7 @@ export type Database = {
           user_id: string
           weight: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -168,6 +171,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           branch_link_id: string
           id?: string
@@ -220,6 +224,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           closed_at?: string | null
           created_at?: string
@@ -248,9 +253,53 @@ export type Database = {
           },
         ]
       }
+      supplier_price_links: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          last_submitted_at: string | null
+          respondent_name: string
+          supplier_id: string
+          token: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          last_submitted_at?: string | null
+          respondent_name?: string
+          supplier_id: string
+          token?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          last_submitted_at?: string | null
+          respondent_name?: string
+          supplier_id?: string
+          token?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_price_links_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: true
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       supplier_products: {
         Row: {
           code: string
+          cost: number | null
+          cost_updated_at: string | null
           created_at: string
           id: string
           image_url: string
@@ -262,8 +311,11 @@ export type Database = {
           user_id: string
           weight: string
         }
+        ComputedFields: never
         Insert: {
           code: string
+          cost?: number | null
+          cost_updated_at?: string | null
           created_at?: string
           id?: string
           image_url?: string
@@ -277,6 +329,8 @@ export type Database = {
         }
         Update: {
           code?: string
+          cost?: number | null
+          cost_updated_at?: string | null
           created_at?: string
           id?: string
           image_url?: string
@@ -307,6 +361,7 @@ export type Database = {
           user_id: string
           whatsapp: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -331,6 +386,7 @@ export type Database = {
     }
     Functions: {
       get_branch_form: { Args: { p_token: string }; Returns: Json }
+      get_supplier_price_form: { Args: { p_token: string }; Returns: Json }
       submit_branch_form:
         | {
             Args: {
@@ -349,6 +405,10 @@ export type Database = {
             }
             Returns: Json
           }
+      submit_supplier_price_form: {
+        Args: { p_prices: Json; p_respondent_name: string; p_token: string }
+        Returns: Json
+      }
       valid_branch_signature: { Args: { p_signature: Json }; Returns: boolean }
     }
     Enums: {

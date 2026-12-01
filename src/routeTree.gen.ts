@@ -18,6 +18,7 @@ import { Route as AuthenticatedFornecedoresRouteImport } from './routes/_authent
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as PTokenRouteImport } from './routes/p.$token'
+import { Route as PrecosTokenRouteImport } from './routes/precos.$token'
 import { Route as AuthenticatedSugestoesRoundIdRouteImport } from './routes/_authenticated/sugestoes.$roundId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -65,6 +66,11 @@ const PTokenRoute = PTokenRouteImport.update({
   path: '/p/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrecosTokenRoute = PrecosTokenRouteImport.update({
+  id: '/precos/$token',
+  path: '/precos/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedSugestoesRoundIdRoute =
   AuthenticatedSugestoesRoundIdRouteImport.update({
     id: '/sugestoes/$roundId',
@@ -81,6 +87,7 @@ export interface FileRoutesByFullPath {
   '/painel': typeof AuthenticatedPainelRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/p/$token': typeof PTokenRoute
+  '/precos/$token': typeof PrecosTokenRoute
   '/sugestoes/$roundId': typeof AuthenticatedSugestoesRoundIdRoute
 }
 export interface FileRoutesByTo {
@@ -92,6 +99,7 @@ export interface FileRoutesByTo {
   '/painel': typeof AuthenticatedPainelRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/p/$token': typeof PTokenRoute
+  '/precos/$token': typeof PrecosTokenRoute
   '/sugestoes/$roundId': typeof AuthenticatedSugestoesRoundIdRoute
 }
 export interface FileRoutesById {
@@ -105,6 +113,7 @@ export interface FileRoutesById {
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/p/$token': typeof PTokenRoute
+  '/precos/$token': typeof PrecosTokenRoute
   '/_authenticated/sugestoes/$roundId': typeof AuthenticatedSugestoesRoundIdRoute
 }
 export interface FileRouteTypes {
@@ -118,6 +127,7 @@ export interface FileRouteTypes {
     | '/painel'
     | '/auth/callback'
     | '/p/$token'
+    | '/precos/$token'
     | '/sugestoes/$roundId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -129,6 +139,7 @@ export interface FileRouteTypes {
     | '/painel'
     | '/auth/callback'
     | '/p/$token'
+    | '/precos/$token'
     | '/sugestoes/$roundId'
   id:
     | '__root__'
@@ -141,6 +152,7 @@ export interface FileRouteTypes {
     | '/_authenticated/painel'
     | '/auth/callback'
     | '/p/$token'
+    | '/precos/$token'
     | '/_authenticated/sugestoes/$roundId'
   fileRoutesById: FileRoutesById
 }
@@ -150,6 +162,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRouteWithChildren
   ResetPasswordRoute: typeof ResetPasswordRoute
   PTokenRoute: typeof PTokenRoute
+  PrecosTokenRoute: typeof PrecosTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -217,6 +230,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/precos/$token': {
+      id: '/precos/$token'
+      path: '/precos/$token'
+      fullPath: '/precos/$token'
+      preLoaderRoute: typeof PrecosTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/sugestoes/$roundId': {
       id: '/_authenticated/sugestoes/$roundId'
       path: '/sugestoes/$roundId'
@@ -260,6 +280,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRouteWithChildren,
   ResetPasswordRoute: ResetPasswordRoute,
   PTokenRoute: PTokenRoute,
+  PrecosTokenRoute: PrecosTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

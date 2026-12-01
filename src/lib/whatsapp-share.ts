@@ -118,6 +118,28 @@ export function buildAllBranchesWhatsAppMessage(params: AllBranchesWhatsAppMessa
   ].join("\n");
 }
 
+export interface PriceTableWhatsAppMessageParams {
+  supplierName: string;
+  repName?: string;
+  date?: string | Date;
+  linkUrl: string;
+}
+
+export function buildPriceTableWhatsAppMessage(params: PriceTableWhatsAppMessageParams): string {
+  const greeting = params.repName?.trim() ? `Olá, ${params.repName.trim()}!` : "Olá!";
+  const dateLabel = formatSuggestionDate(params.date ?? new Date());
+
+  return [
+    `${greeting} Segue o link para atualização da tabela de preços — *Nilo Atacadista*:`,
+    "",
+    `*Fornecedor:* ${params.supplierName}`,
+    `*Data:* ${dateLabel}`,
+    "",
+    "Acesse para atualizar os custos dos produtos:",
+    params.linkUrl,
+  ].join("\n");
+}
+
 export function buildWhatsAppUrl(phone: string, message: string): string {
   const normalized = normalizeBrazilianWhatsApp(phone);
   const encoded = encodeURIComponent(message);

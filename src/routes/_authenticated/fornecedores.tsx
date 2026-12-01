@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { Copy, Download, FileSpreadsheet, Pencil, Plus, Trash2 } from "lucide-react";
+import { Copy, DollarSign, Download, FileSpreadsheet, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,8 +23,14 @@ import {
 } from "@/components/ui/table";
 import { ProductThumb } from "@/components/ProductThumb";
 import { ProductImageField } from "@/components/ProductImageField";
+import { SupplierPriceLinkDialog } from "@/components/SupplierPriceLinkDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { downloadExcelTemplate, parseExcelFile } from "@/lib/excel-import";
+import {
+  formatBrazilianCurrency,
+  formatCurrencyInput,
+  parseBrazilianCurrency,
+} from "@/lib/price-format";
 import {
   formatBrazilianPhone,
   normalizeBrazilianWhatsApp,
@@ -67,6 +73,8 @@ interface ProductRow {
   weight: string;
   image_url: string;
   sort_order: number;
+  cost: number | null;
+  cost_updated_at: string | null;
 }
 
 function SuppliersPage() {
@@ -90,8 +98,10 @@ function SuppliersPage() {
   const [prodCode, setProdCode] = useState("");
   const [prodName, setProdName] = useState("");
   const [prodWeight, setProdWeight] = useState("");
+  const [prodCost, setProdCost] = useState("");
   const [prodImageUrl, setProdImageUrl] = useState("");
   const [importingExcel, setImportingExcel] = useState(false);
+  const [priceLinkDialogOpen, setPriceLinkDialogOpen] = useState(false);
 
   const { data: suppliers = [], isLoading: loadingSuppliers } = useQuery({
     queryKey: ["suppliers"],
@@ -114,7 +124,9 @@ function SuppliersPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("supplier_products")
-        .select("id, supplier_id, nilo_code, supplier_code, name, weight, image_url, sort_order")
+        .select(
+          "id, supplier_id, nilo_code, supplier_code, name, weight, image_url, sort_order, cost, cost_updated_at",
+        )
         .eq("supplier_id", activeSupplier!.id)
         .order("sort_order", { ascending: true })
         .order("created_at", { ascending: true });
@@ -183,8 +195,13 @@ function SuppliersPage() {
       if (!cleanCode || !cleanName) {
         throw new Error("Informe o código do fornecedor e o nome do produto.");
       }
+      const parsedCost = parseBrazilianCurrency(prodCost);
+      if (parsedCost === "invalid") {
+        throw new Error("Informe um custo válido (ex.: 18,90).");
+      }
 
       if (editingProd) {
+        const costChanged = editingProd.cost !== parsedCost;
         const { error } = await supabase
           .from("supplier_products")
           .update({
@@ -194,6 +211,8 @@ function SuppliersPage() {
             name: cleanName,
             weight: prodWeight.trim(),
             image_url: prodImageUrl.trim(),
+            cost: parsedCost,
+            ...(costChanged ? { cost_updated_at: new Date().toISOString() } : {}),
           })
           .eq("id", editingProd.id);
         if (error) throw error;
@@ -209,6 +228,8 @@ function SuppliersPage() {
           name: cleanName,
           weight: prodWeight.trim(),
           image_url: prodImageUrl.trim(),
+          cost: parsedCost,
+          cost_updated_at: parsedCost !== null ? new Date().toISOString() : null,
           sort_order: nextOrder,
         });
         if (error) throw error;
@@ -315,6 +336,7 @@ function SuppliersPage() {
     setProdCode("");
     setProdName("");
     setProdWeight("");
+    setProdCost("");
     setProdImageUrl("");
     setProdDialogOpen(true);
   }
@@ -325,6 +347,7 @@ function SuppliersPage() {
     setProdCode(prod.supplier_code);
     setProdName(prod.name);
     setProdWeight(prod.weight);
+    setProdCost(formatCurrencyInput(prod.cost));
     setProdImageUrl(prod.image_url);
     setProdDialogOpen(true);
   }
@@ -433,6 +456,14 @@ function SuppliersPage() {
                 <Button
                   variant="outline"
                   size="sm"
+                  onClick={() => setPriceLinkDialogOpen(true)}
+                >
+                  <DollarSign className="mr-1.5 h-4 w-4" />
+                  Tabela de Preços
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => downloadExcelTemplate(activeSupplier.name)}
                 >
                   <Download className="mr-1.5 h-4 w-4" />
@@ -463,19 +494,20 @@ function SuppliersPage() {
                     <TableHead className="w-32">Cód. fornecedor</TableHead>
                     <TableHead>Produto</TableHead>
                     <TableHead className="w-28">Gramatura</TableHead>
+                    <TableHead className="w-32 text-right">Custo</TableHead>
                     <TableHead className="w-32 text-right">Ações</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {loadingProducts ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={7} className="py-8 text-center text-sm text-muted-foreground">
                         Carregando produtos...
                       </TableCell>
                     </TableRow>
                   ) : products.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
                         Nenhum produto no mix de {activeSupplier.name}. Inclua manualmente ou importe
                         uma planilha Excel.
                       </TableCell>
@@ -495,6 +527,16 @@ function SuppliersPage() {
                         <TableCell className="font-medium text-foreground">{prod.name}</TableCell>
                         <TableCell className="text-sm text-muted-foreground">
                           {prod.weight || "-"}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="font-mono text-sm font-semibold tabular-nums text-foreground">
+                            {formatBrazilianCurrency(prod.cost)}
+                          </div>
+                          {prod.cost_updated_at && prod.cost !== null && (
+                            <div className="text-[11px] text-muted-foreground">
+                              {new Date(prod.cost_updated_at).toLocaleDateString("pt-BR")}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-0.5">
@@ -632,14 +674,26 @@ function SuppliersPage() {
                 />
               </div>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="prod-weight">Gramatura</Label>
-              <Input
-                id="prod-weight"
-                value={prodWeight}
-                onChange={(e) => setProdWeight(e.target.value)}
-                placeholder="Ex.: 5kg, 400g"
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="prod-weight">Gramatura</Label>
+                <Input
+                  id="prod-weight"
+                  value={prodWeight}
+                  onChange={(e) => setProdWeight(e.target.value)}
+                  placeholder="Ex.: 5kg, 400g"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="prod-cost">Custo (R$, opcional)</Label>
+                <Input
+                  id="prod-cost"
+                  inputMode="decimal"
+                  value={prodCost}
+                  onChange={(e) => setProdCost(e.target.value)}
+                  placeholder="Ex.: 18,90"
+                />
+              </div>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="prod-name">Nome do Produto</Label>
@@ -668,6 +722,13 @@ function SuppliersPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <SupplierPriceLinkDialog
+        open={priceLinkDialogOpen}
+        onOpenChange={setPriceLinkDialogOpen}
+        supplier={activeSupplier}
+        userId={user.id}
+      />
     </section>
   );
 }

@@ -57,6 +57,13 @@
       "when": 1796050726348,
       "tag": "0007_add_supplier_whatsapp",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796127022139,
+      "tag": "0008_add_supplier_price_table_links",
+      "breakpoints": true
     }
   ]
 }
