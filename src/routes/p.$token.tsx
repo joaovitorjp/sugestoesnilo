@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { CheckCircle2, Lock, Minus, Package, Plus, Send } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Lock, Minus, Package, Plus, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -79,17 +79,22 @@ function BranchFormBody({
   const [values, setValues] = useState<Record<string, string>>(() => {
     const map: Record<string, string> = {};
     for (const item of initialForm.items) {
-      map[item.id] = item.quantity > 0 ? String(item.quantity) : "";
+      map[item.id] = !item.priceLocked && item.quantity > 0 ? String(item.quantity) : "";
     }
     return map;
   });
 
   const isClosed = initialForm.roundStatus === "closed";
+  const lockedItemsCount = useMemo(
+    () => initialForm.items.filter((item) => item.priceLocked).length,
+    [initialForm.items],
+  );
 
   const summary = useMemo(() => {
     let totalBoxes = 0;
     let filledItems = 0;
     for (const item of initialForm.items) {
+      if (item.priceLocked) continue;
       const parsed = parseBoxQuantity(values[item.id] ?? "");
       if (parsed && parsed > 0) {
         totalBoxes += parsed;
@@ -122,6 +127,10 @@ function BranchFormBody({
 
     const quantities: Array<{ roundItemId: string; quantity: number }> = [];
     for (const item of initialForm.items) {
+      if (item.priceLocked) {
+        quantities.push({ roundItemId: item.id, quantity: 0 });
+        continue;
+      }
       const parsed = parseBoxQuantity(values[item.id] ?? "");
       if (parsed === null) {
         toast.error(`Quantidade inválida para ${item.name}. Use números inteiros.`);
@@ -189,6 +198,19 @@ function BranchFormBody({
           </div>
         )}
 
+        {lockedItemsCount > 0 && (
+          <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-foreground">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+            <span>
+              {lockedItemsCount}{" "}
+              {lockedItemsCount === 1
+                ? "item está travado automaticamente porque outro fornecedor está mais barato."
+                : "itens estão travados automaticamente porque outro fornecedor está mais barato."}{" "}
+              Apenas o comprador do painel pode destravar.
+            </span>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} id="branch-suggestion-form" className="space-y-4">
           <div className="rounded-lg border border-border bg-card p-4">
             <Label htmlFor="respondent-name" className="text-xs text-muted-foreground">
@@ -206,13 +228,19 @@ function BranchFormBody({
 
           <div className="space-y-2.5">
             {initialForm.items.map((item) => {
+              const isItemLocked = item.priceLocked;
               const raw = values[item.id] ?? "";
-              const hasQty = (parseBoxQuantity(raw) ?? 0) > 0;
+              const hasQty = !isItemLocked && (parseBoxQuantity(raw) ?? 0) > 0;
+              const inputDisabled = isClosed || isItemLocked;
               return (
                 <div
                   key={item.id}
                   className={`flex flex-col gap-3 rounded-lg border bg-card p-3.5 sm:flex-row sm:items-center sm:justify-between ${
-                    hasQty ? "border-primary/40" : "border-border"
+                    isItemLocked
+                      ? "border-warning/40 bg-muted/40"
+                      : hasQty
+                        ? "border-primary/40"
+                        : "border-border"
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-3">
@@ -240,6 +268,16 @@ function BranchFormBody({
                         </span>
                         {item.weight && <span>· {item.weight}</span>}
                       </div>
+                      {isItemLocked && (
+                        <div className="mt-2 inline-flex items-start gap-1.5 rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1 text-xs font-medium text-foreground">
+                          <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
+                          <span>
+                            Travado:{" "}
+                            {item.priceLockMessage ||
+                              "Outro fornecedor está com preço mais barato."}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -250,7 +288,7 @@ function BranchFormBody({
                       variant="outline"
                       size="icon"
                       className="h-9 w-9"
-                      disabled={isClosed}
+                      disabled={inputDisabled}
                       aria-label={`Diminuir caixas de ${item.name}`}
                       onClick={() => stepQty(item.id, -1)}
                     >
@@ -259,9 +297,9 @@ function BranchFormBody({
                     <Input
                       type="text"
                       inputMode="numeric"
-                      disabled={isClosed}
+                      disabled={inputDisabled}
                       aria-label={`Quantidade em caixas de ${item.name}`}
-                      value={raw}
+                      value={isItemLocked ? "0" : raw}
                       onChange={(e) => updateQty(item.id, e.target.value)}
                       placeholder="0"
                       className="h-9 w-20 text-center font-mono text-base font-semibold tabular-nums"
@@ -271,7 +309,7 @@ function BranchFormBody({
                       variant="outline"
                       size="icon"
                       className="h-9 w-9"
-                      disabled={isClosed}
+                      disabled={inputDisabled}
                       aria-label={`Aumentar caixas de ${item.name}`}
                       onClick={() => stepQty(item.id, 1)}
                     >

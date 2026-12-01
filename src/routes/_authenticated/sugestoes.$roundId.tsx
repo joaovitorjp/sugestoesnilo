@@ -1,7 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   Clock,
@@ -9,10 +11,12 @@ import {
   ExternalLink,
   FileDown,
   FileSpreadsheet,
+  Loader2,
   Lock,
   MessageCircle,
   Plus,
   Radio,
+  Sparkles,
   Trash2,
   Unlock,
 } from "lucide-react";
@@ -58,6 +62,11 @@ import {
   buildWhatsAppUrl,
   formatBrazilianPhone,
 } from "@/lib/whatsapp-share";
+import { isExemptPriceMonitorSupplier } from "@/lib/price-monitor";
+import {
+  analyzeRoundPricesWithAI,
+  toggleRoundItemPriceLock,
+} from "@/lib/price-monitor.functions";
 
 export const Route = createFileRoute("/_authenticated/sugestoes/$roundId")({
   head: () => ({
@@ -91,7 +100,18 @@ interface RoundDetailData {
     supplierRepName: string;
     supplierWhatsapp: string;
   };
-  items: Array<MatrixItem & { sort_order: number }>;
+  items: Array<
+    MatrixItem & {
+      sort_order: number;
+      price_locked: boolean;
+      price_lock_message: string;
+      price_lock_cheaper_supplier: string;
+      price_lock_cheaper_cost: number | null;
+      price_lock_item_cost: number | null;
+      price_unlocked_at: string | null;
+      price_checked_at: string | null;
+    }
+  >;
   branchLinks: MatrixBranchLink[];
   responses: MatrixResponse[];
 }
@@ -101,6 +121,8 @@ function RoundMatrixPage() {
   const { user } = Route.useRouteContext();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const analyzePricesFn = useServerFn(analyzeRoundPricesWithAI);
+  const togglePriceLockFn = useServerFn(toggleRoundItemPriceLock);
 
   const [addItemOpen, setAddItemOpen] = useState(false);
   const [newNiloCode, setNewNiloCode] = useState("");
@@ -109,6 +131,7 @@ function RoundMatrixPage() {
   const [newWeight, setNewWeight] = useState("");
   const [newImage, setNewImage] = useState("");
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoAnalyzedRoundRef = useRef<string | null>(null);
 
   const { data, isLoading } = useQuery<RoundDetailData | null>({
     queryKey: ["round-detail", roundId],
@@ -124,7 +147,9 @@ function RoundMatrixPage() {
       const [itemsRes, linksRes, responsesRes, branchesRes] = await Promise.all([
         supabase
           .from("round_items")
-          .select("id, nilo_code, supplier_code, name, weight, image_url, sort_order")
+          .select(
+            "id, nilo_code, supplier_code, name, weight, image_url, sort_order, price_locked, price_lock_message, price_lock_cheaper_supplier, price_lock_cheaper_cost, price_lock_item_cost, price_unlocked_at, price_checked_at",
+          )
           .eq("round_id", roundId)
           .order("sort_order", { ascending: true })
           .order("created_at", { ascending: true }),
@@ -202,6 +227,54 @@ function RoundMatrixPage() {
   }, [queryClient, roundId]);
 
   const lookup = useMemo(() => buildQuantityLookup(data?.responses ?? []), [data?.responses]);
+
+  const analyzePricesMutation = useMutation({
+    mutationFn: async (opts?: { silent?: boolean }) => {
+      const res = await analyzePricesFn({ data: { roundId } });
+      return { res, silent: opts?.silent ?? false };
+    },
+    onSuccess: ({ res, silent }) => {
+      queryClient.invalidateQueries({ queryKey: ["round-detail", roundId] });
+      if (!silent || res.lockedCount > 0) {
+        toast.success(res.message);
+      }
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Erro ao monitorar preços com IA.");
+    },
+  });
+
+  const toggleItemLockMutation = useMutation({
+    mutationFn: async (vars: { roundItemId: string; locked: boolean; itemName: string }) => {
+      await togglePriceLockFn({
+        data: { roundItemId: vars.roundItemId, locked: vars.locked },
+      });
+      return vars;
+    },
+    onSuccess: (vars) => {
+      queryClient.invalidateQueries({ queryKey: ["round-detail", roundId] });
+      toast.success(
+        vars.locked
+          ? `"${vars.itemName}" travado novamente nas sugestões.`
+          : `"${vars.itemName}" destravado para preenchimento nas filiais.`,
+      );
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Erro ao alterar trava do item.");
+    },
+  });
+
+  // Executa monitoramento automático pela IA quando uma sugestão em aberto ainda não foi verificada
+  useEffect(() => {
+    if (!data || data.round.status !== "open") return;
+    if (data.items.length === 0) return;
+    if (isExemptPriceMonitorSupplier(data.round.supplierName)) return;
+    const hasUnchecked = data.items.some((item) => item.price_checked_at === null);
+    if (!hasUnchecked) return;
+    if (autoAnalyzedRoundRef.current === roundId) return;
+    autoAnalyzedRoundRef.current = roundId;
+    analyzePricesMutation.mutate({ silent: true });
+  }, [data, roundId]);
 
   const toggleStatusMutation = useMutation({
     mutationFn: async (nextStatus: "open" | "closed") => {
@@ -423,6 +496,8 @@ function RoundMatrixPage() {
 
   const { round, items, branchLinks, responses } = data;
   const isOpen = round.status === "open";
+  const isExemptSupplier = isExemptPriceMonitorSupplier(round.supplierName);
+  const lockedItemsCount = items.filter((item) => item.price_locked).length;
   const grandTotal = computeGrandTotal(items, branchLinks, lookup);
 
   return (
@@ -456,6 +531,21 @@ function RoundMatrixPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {!isExemptSupplier && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={analyzePricesMutation.isPending || items.length === 0}
+              onClick={() => analyzePricesMutation.mutate({ silent: false })}
+            >
+              {analyzePricesMutation.isPending ? (
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="mr-1.5 h-4 w-4 text-primary" />
+              )}
+              {analyzePricesMutation.isPending ? "Analisando preços..." : "Monitorar Preços (IA)"}
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={() => setAddItemOpen(true)}>
             <Plus className="mr-1.5 h-4 w-4" />
             Incluir Item
@@ -522,6 +612,36 @@ function RoundMatrixPage() {
           </Button>
         </div>
       </div>
+
+      {/* Status do Monitoramento de Preços com IA */}
+      {isExemptSupplier ? (
+        <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-subtle px-4 py-2.5 text-xs text-muted-foreground">
+          <Sparkles className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span>
+            <strong className="text-foreground">{round.supplierName}</strong> está descartado do
+            monitoramento automático de preços (exceções: Seara, Perdigão e Super Frango).
+          </span>
+        </div>
+      ) : analyzePricesMutation.isPending ? (
+        <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-xs text-foreground">
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" />
+          <span>
+            A IA está comparando os custos de <strong>{round.supplierName}</strong> com outros
+            fornecedores para travar itens mais caros...
+          </span>
+        </div>
+      ) : lockedItemsCount > 0 ? (
+        <div className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-2.5 text-xs text-foreground">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
+          <span>
+            <strong>
+              {lockedItemsCount} {lockedItemsCount === 1 ? "item travado" : "itens travados"}
+            </strong>{" "}
+            pela IA por estar mais caro que outro fornecedor. As filiais não podem sugerir
+            quantidades nestes itens até você clicar em <strong>Destravar</strong> abaixo.
+          </span>
+        </div>
+      ) : null}
 
       {/* Links por Filial */}
       <div className="rounded-lg border border-border bg-card p-4">
@@ -661,7 +781,7 @@ function RoundMatrixPage() {
               items.map((item) => {
                 const rowTotal = computeItemTotal(item.id, branchLinks, lookup);
                 return (
-                  <TableRow key={item.id}>
+                  <TableRow key={item.id} className={item.price_locked ? "bg-warning/5" : undefined}>
                     <TableCell>
                       <ProductThumb src={item.image_url} alt={item.name} size="sm" />
                     </TableCell>
@@ -671,7 +791,60 @@ function RoundMatrixPage() {
                     <TableCell className="font-mono text-xs font-semibold">
                       {item.supplier_code}
                     </TableCell>
-                    <TableCell className="font-medium text-foreground">{item.name}</TableCell>
+                    <TableCell className="font-medium text-foreground">
+                      <div>{item.name}</div>
+                      {item.price_locked ? (
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <Badge
+                            variant="outline"
+                            className="border-warning/50 bg-warning/15 text-[11px] font-medium text-foreground"
+                          >
+                            <Lock className="mr-1 h-3 w-3 text-warning" />
+                            {item.price_lock_message || "Travado pela IA (mais caro)"}
+                          </Badge>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-6 px-2 text-[11px]"
+                            disabled={toggleItemLockMutation.isPending}
+                            onClick={() =>
+                              toggleItemLockMutation.mutate({
+                                roundItemId: item.id,
+                                locked: false,
+                                itemName: item.name,
+                              })
+                            }
+                          >
+                            <Unlock className="mr-1 h-3 w-3" />
+                            Destravar
+                          </Button>
+                        </div>
+                      ) : item.price_lock_message ? (
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] text-muted-foreground">
+                            Destravado manualmente · {item.price_lock_message}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-5 px-1.5 text-[11px]"
+                            disabled={toggleItemLockMutation.isPending}
+                            onClick={() =>
+                              toggleItemLockMutation.mutate({
+                                roundItemId: item.id,
+                                locked: true,
+                                itemName: item.name,
+                              })
+                            }
+                          >
+                            <Lock className="mr-1 h-3 w-3" />
+                            Travar
+                          </Button>
+                        </div>
+                      ) : null}
+                    </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {item.weight || "-"}
                     </TableCell>

@@ -108,6 +108,13 @@ export type Database = {
           image_url: string
           name: string
           nilo_code: string
+          price_checked_at: string | null
+          price_lock_cheaper_cost: number | null
+          price_lock_cheaper_supplier: string
+          price_lock_item_cost: number | null
+          price_lock_message: string
+          price_locked: boolean
+          price_unlocked_at: string | null
           product_id: string | null
           round_id: string
           sort_order: number
@@ -123,6 +130,13 @@ export type Database = {
           image_url?: string
           name: string
           nilo_code?: string
+          price_checked_at?: string | null
+          price_lock_cheaper_cost?: number | null
+          price_lock_cheaper_supplier?: string
+          price_lock_item_cost?: number | null
+          price_lock_message?: string
+          price_locked?: boolean
+          price_unlocked_at?: string | null
           product_id?: string | null
           round_id: string
           sort_order?: number
@@ -137,6 +151,13 @@ export type Database = {
           image_url?: string
           name?: string
           nilo_code?: string
+          price_checked_at?: string | null
+          price_lock_cheaper_cost?: number | null
+          price_lock_cheaper_supplier?: string
+          price_lock_item_cost?: number | null
+          price_lock_message?: string
+          price_locked?: boolean
+          price_unlocked_at?: string | null
           product_id?: string | null
           round_id?: string
           sort_order?: number

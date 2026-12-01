@@ -39,6 +39,11 @@ const publicFormSchema = z.object({
       weight: z.string(),
       imageUrl: z.string(),
       quantity: z.number().int(),
+      priceLocked: z.boolean().optional().default(false),
+      priceLockMessage: z.string().optional().default(""),
+      priceLockCheaperSupplier: z.string().optional().default(""),
+      priceLockCheaperCost: z.number().nullable().optional().default(null),
+      priceLockItemCost: z.number().nullable().optional().default(null),
     }),
   ),
 });
@@ -62,6 +67,11 @@ export interface PublicBranchFormData {
     weight: string;
     imageUrl: string;
     quantity: number;
+    priceLocked: boolean;
+    priceLockMessage: string;
+    priceLockCheaperSupplier: string;
+    priceLockCheaperCost: number | null;
+    priceLockItemCost: number | null;
   }>;
 }
 
@@ -148,6 +158,11 @@ export const submitBranchFormByToken = createServerFn({ method: "POST" })
     if (error) {
       if (error.message.includes("Assinatura obrigatória")) {
         throw new Error("Assinatura obrigatória: assine antes de enviar.");
+      }
+      if (error.message.includes("Item travado")) {
+        throw new Error(
+          "Um ou mais itens estão travados por preço mais caro que outro fornecedor. Atualize a página.",
+        );
       }
       if (error.message.includes("encerrada")) {
         throw new Error("Esta sugestão já foi encerrada pelo comprador.");

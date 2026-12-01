@@ -64,6 +64,13 @@
       "when": 1796127022139,
       "tag": "0008_add_supplier_price_table_links",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796134396929,
+      "tag": "0009_add_ai_price_lock_to_round_items",
+      "breakpoints": true
     }
   ]
 }
