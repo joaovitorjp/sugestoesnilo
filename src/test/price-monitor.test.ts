@@ -1,23 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  isExemptPriceMonitorSupplier,
-  resolveCheaperMatches,
-} from "@/lib/price-monitor";
+import { resolveCheaperMatches } from "@/lib/price-monitor";
 
 describe("price-monitor rules", () => {
-  it("descarta apenas SEARA, PERDIGÃO e SUPER FRANGO (sem diferenciar acentos ou caixa)", () => {
-    expect(isExemptPriceMonitorSupplier("SEARA")).toBe(true);
-    expect(isExemptPriceMonitorSupplier("Seara Alimentos")).toBe(true);
-    expect(isExemptPriceMonitorSupplier("Perdigão")).toBe(true);
-    expect(isExemptPriceMonitorSupplier("PERDIGAO")).toBe(true);
-    expect(isExemptPriceMonitorSupplier("Super Frango")).toBe(true);
-    expect(isExemptPriceMonitorSupplier("SUPER FRANGO LTDA")).toBe(true);
-
-    expect(isExemptPriceMonitorSupplier("FRIATO")).toBe(false);
-    expect(isExemptPriceMonitorSupplier("MAROMBI")).toBe(false);
-    expect(isExemptPriceMonitorSupplier("AURORA")).toBe(false);
-  });
-
   it("trava item mais caro (ex.: Marombi 9,99 vs Friato 8,99) com mensagem indicando o mais barato", () => {
     const decisions = resolveCheaperMatches({
       targetSupplierId: "sup-marombi",
@@ -58,11 +42,11 @@ describe("price-monitor rules", () => {
     expect(first?.priceLockMessage).toContain("9,99");
   });
 
-  it("não trava itens quando o fornecedor da rodada é isento (Seara, Perdigão ou Super Frango)", () => {
-    for (const exemptName of ["SEARA", "PERDIGÃO", "SUPER FRANGO"]) {
+  it("inclui SEARA, PERDIGÃO e SUPER FRANGO no monitoramento e trava quando estão mais caros", () => {
+    for (const supplierName of ["SEARA", "PERDIGÃO", "SUPER FRANGO"]) {
       const decisions = resolveCheaperMatches({
-        targetSupplierId: "sup-exempt",
-        targetSupplierName: exemptName,
+        targetSupplierId: "sup-target",
+        targetSupplierName: supplierName,
         targets: [
           {
             roundItemId: "item-1",
@@ -87,41 +71,46 @@ describe("price-monitor rules", () => {
         proposedMatches: [{ roundItemId: "item-1", competitorProductId: "prod-friato" }],
       });
 
-      expect(decisions[0]?.priceLocked).toBe(false);
-      expect(decisions[0]?.cheaperFound).toBe(false);
+      expect(decisions[0]?.priceLocked).toBe(true);
+      expect(decisions[0]?.cheaperFound).toBe(true);
+      expect(decisions[0]?.priceLockCheaperSupplier).toBe("FRIATO");
+      expect(decisions[0]?.priceLockMessage).toContain("FRIATO");
     }
   });
 
-  it("descarta concorrentes isentos (Seara, Perdigão, Super Frango) ao avaliar trava de outros fornecedores", () => {
-    const decisions = resolveCheaperMatches({
-      targetSupplierId: "sup-marombi",
-      targetSupplierName: "MAROMBI",
-      targets: [
-        {
-          roundItemId: "item-1",
-          name: "Coxinha da Asa IQF 1kg",
-          weight: "1kg",
-          niloCode: "1001",
-          cost: 9.99,
-          wasManuallyUnlocked: false,
-        },
-      ],
-      competitors: [
-        {
-          productId: "prod-seara",
-          supplierId: "sup-seara",
-          supplierName: "SEARA",
-          name: "Coxinha da Asa IQF 1kg",
-          weight: "1kg",
-          niloCode: "1001",
-          cost: 7.5,
-        },
-      ],
-      proposedMatches: [{ roundItemId: "item-1", competitorProductId: "prod-seara" }],
-    });
+  it("considera SEARA, PERDIGÃO e SUPER FRANGO como concorrentes mais baratos ao travar outro fornecedor", () => {
+    for (const cheaperSupplier of ["SEARA", "PERDIGÃO", "SUPER FRANGO"]) {
+      const decisions = resolveCheaperMatches({
+        targetSupplierId: "sup-marombi",
+        targetSupplierName: "MAROMBI",
+        targets: [
+          {
+            roundItemId: "item-1",
+            name: "Coxinha da Asa IQF 1kg",
+            weight: "1kg",
+            niloCode: "1001",
+            cost: 9.99,
+            wasManuallyUnlocked: false,
+          },
+        ],
+        competitors: [
+          {
+            productId: "prod-cheaper",
+            supplierId: "sup-cheaper",
+            supplierName: cheaperSupplier,
+            name: "Coxinha da Asa IQF 1kg",
+            weight: "1kg",
+            niloCode: "1001",
+            cost: 7.5,
+          },
+        ],
+        proposedMatches: [{ roundItemId: "item-1", competitorProductId: "prod-cheaper" }],
+      });
 
-    expect(decisions[0]?.priceLocked).toBe(false);
-    expect(decisions[0]?.cheaperFound).toBe(false);
+      expect(decisions[0]?.priceLocked).toBe(true);
+      expect(decisions[0]?.cheaperFound).toBe(true);
+      expect(decisions[0]?.priceLockCheaperSupplier).toBe(cheaperSupplier);
+    }
   });
 
   it("preserva desbloqueio manual do comprador e escolhe o concorrente mais barato", () => {

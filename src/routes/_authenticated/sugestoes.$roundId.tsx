@@ -62,7 +62,6 @@ import {
   buildWhatsAppUrl,
   formatBrazilianPhone,
 } from "@/lib/whatsapp-share";
-import { isExemptPriceMonitorSupplier } from "@/lib/price-monitor";
 import {
   analyzeRoundPricesWithAI,
   toggleRoundItemPriceLock,
@@ -268,7 +267,6 @@ function RoundMatrixPage() {
   useEffect(() => {
     if (!data || data.round.status !== "open") return;
     if (data.items.length === 0) return;
-    if (isExemptPriceMonitorSupplier(data.round.supplierName)) return;
     const hasUnchecked = data.items.some((item) => item.price_checked_at === null);
     if (!hasUnchecked) return;
     if (autoAnalyzedRoundRef.current === roundId) return;
@@ -496,7 +494,6 @@ function RoundMatrixPage() {
 
   const { round, items, branchLinks, responses } = data;
   const isOpen = round.status === "open";
-  const isExemptSupplier = isExemptPriceMonitorSupplier(round.supplierName);
   const lockedItemsCount = items.filter((item) => item.price_locked).length;
   const grandTotal = computeGrandTotal(items, branchLinks, lookup);
 
@@ -531,21 +528,19 @@ function RoundMatrixPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {!isExemptSupplier && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={analyzePricesMutation.isPending || items.length === 0}
-              onClick={() => analyzePricesMutation.mutate({ silent: false })}
-            >
-              {analyzePricesMutation.isPending ? (
-                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-              ) : (
-                <Sparkles className="mr-1.5 h-4 w-4 text-primary" />
-              )}
-              {analyzePricesMutation.isPending ? "Analisando preços..." : "Monitorar Preços (IA)"}
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={analyzePricesMutation.isPending || items.length === 0}
+            onClick={() => analyzePricesMutation.mutate({ silent: false })}
+          >
+            {analyzePricesMutation.isPending ? (
+              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles className="mr-1.5 h-4 w-4 text-primary" />
+            )}
+            {analyzePricesMutation.isPending ? "Analisando preços..." : "Monitorar Preços (IA)"}
+          </Button>
           <Button variant="outline" size="sm" onClick={() => setAddItemOpen(true)}>
             <Plus className="mr-1.5 h-4 w-4" />
             Incluir Item
@@ -614,15 +609,7 @@ function RoundMatrixPage() {
       </div>
 
       {/* Status do Monitoramento de Preços com IA */}
-      {isExemptSupplier ? (
-        <div className="flex items-center gap-2 rounded-lg border border-border bg-surface-subtle px-4 py-2.5 text-xs text-muted-foreground">
-          <Sparkles className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span>
-            <strong className="text-foreground">{round.supplierName}</strong> está descartado do
-            monitoramento automático de preços (exceções: Seara, Perdigão e Super Frango).
-          </span>
-        </div>
-      ) : analyzePricesMutation.isPending ? (
+      {analyzePricesMutation.isPending ? (
         <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-xs text-foreground">
           <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" />
           <span>

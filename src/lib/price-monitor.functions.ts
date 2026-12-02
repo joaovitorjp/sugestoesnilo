@@ -3,7 +3,6 @@ import { GatewayError, streamResponse } from "@lovable.dev/ai-gateway";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
-  isExemptPriceMonitorSupplier,
   resolveCheaperMatches,
   type AiProposedPriceMatch,
   type MonitorCompetitorProduct,
@@ -49,7 +48,6 @@ const AI_MATCHES_JSON_SCHEMA = {
 } as const;
 
 export interface AnalyzeRoundPricesResult {
-  exempt: boolean;
   supplierName: string;
   checkedCount: number;
   lockedCount: number;
@@ -171,7 +169,6 @@ export const analyzeRoundPricesWithAI = createServerFn({ method: "POST" })
     const roundItems = itemsRes.data ?? [];
     if (roundItems.length === 0) {
       return {
-        exempt: isExemptPriceMonitorSupplier(supplierName),
         supplierName,
         checkedCount: 0,
         lockedCount: 0,
@@ -212,37 +209,11 @@ export const analyzeRoundPricesWithAI = createServerFn({ method: "POST" })
       };
     });
 
-    if (isExemptPriceMonitorSupplier(supplierName)) {
-      await Promise.all(
-        roundItems.map((item) =>
-          supabase
-            .from("round_items")
-            .update({
-              price_locked: false,
-              price_lock_message: "",
-              price_lock_cheaper_supplier: "",
-              price_lock_cheaper_cost: null,
-              price_lock_item_cost: targets.find((t) => t.roundItemId === item.id)?.cost ?? null,
-              price_checked_at: nowIso,
-            })
-            .eq("id", item.id),
-        ),
-      );
-      return {
-        exempt: true,
-        supplierName,
-        checkedCount: roundItems.length,
-        lockedCount: 0,
-        unlockedManualCount: 0,
-        message: `${supplierName} está na lista de exceções (Seara, Perdigão e Super Frango) e não sofre trava de preço.`,
-      };
-    }
-
     const competitors: MonitorCompetitorProduct[] = [];
     for (const p of allProducts) {
       if (p.supplier_id === round.supplier_id) continue;
       const otherName = supplierNameById.get(p.supplier_id) ?? "";
-      if (!otherName || isExemptPriceMonitorSupplier(otherName)) continue;
+      if (!otherName) continue;
       if (p.cost === null || Number(p.cost) <= 0) continue;
       competitors.push({
         productId: p.id,
@@ -306,7 +277,6 @@ export const analyzeRoundPricesWithAI = createServerFn({ method: "POST" })
           : "Nenhum item desta sugestão está mais caro que outro fornecedor monitorado.";
 
     return {
-      exempt: false,
       supplierName,
       checkedCount: decisions.length,
       lockedCount,

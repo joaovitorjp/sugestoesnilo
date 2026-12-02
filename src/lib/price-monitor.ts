@@ -1,37 +1,5 @@
 import { formatBrazilianCurrency } from "@/lib/price-format";
 
-export const EXEMPT_PRICE_MONITOR_SUPPLIERS = [
-  "SEARA",
-  "PERDIGAO",
-  "SUPER FRANGO",
-] as const;
-
-/** Normaliza nome de fornecedor removendo acentos, espaços extras e diferenciando caixa. */
-export function normalizeSupplierName(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toUpperCase();
-}
-
-/**
- * Retorna true quando o fornecedor está descartado do monitoramento e trava de preços:
- * apenas SEARA, PERDIGÃO e SUPER FRANGO.
- */
-export function isExemptPriceMonitorSupplier(supplierName: string): boolean {
-  const normalized = normalizeSupplierName(supplierName);
-  if (!normalized) return false;
-  return EXEMPT_PRICE_MONITOR_SUPPLIERS.some(
-    (exempt) =>
-      normalized === exempt ||
-      normalized.startsWith(`${exempt} `) ||
-      normalized.endsWith(` ${exempt}`) ||
-      normalized.includes(` ${exempt} `),
-  );
-}
-
 export function formatPriceLockMessage(params: {
   cheaperSupplier: string;
   cheaperCost: number;
@@ -78,7 +46,7 @@ export interface ResolvedItemPriceDecision {
 
 /**
  * Valida os pares equivalentes sugeridos pela IA contra os custos reais do banco
- * e aplica a regra de descarte (SEARA, PERDIGÃO e SUPER FRANGO) e desbloqueio manual.
+ * para todos os fornecedores e preserva o desbloqueio manual do comprador.
  */
 export function resolveCheaperMatches(params: {
   targetSupplierId: string;
@@ -87,23 +55,9 @@ export function resolveCheaperMatches(params: {
   competitors: MonitorCompetitorProduct[];
   proposedMatches: AiProposedPriceMatch[];
 }): ResolvedItemPriceDecision[] {
-  const targetExempt = isExemptPriceMonitorSupplier(params.targetSupplierName);
-  if (targetExempt) {
-    return params.targets.map((t) => ({
-      roundItemId: t.roundItemId,
-      priceLocked: false,
-      priceLockMessage: "",
-      priceLockCheaperSupplier: "",
-      priceLockCheaperCost: null,
-      priceLockItemCost: t.cost,
-      cheaperFound: false,
-    }));
-  }
-
   const competitorById = new Map<string, MonitorCompetitorProduct>();
   for (const c of params.competitors) {
     if (c.supplierId === params.targetSupplierId) continue;
-    if (isExemptPriceMonitorSupplier(c.supplierName)) continue;
     if (c.cost === null || !Number.isFinite(c.cost) || c.cost <= 0) continue;
     competitorById.set(c.productId, c);
   }
