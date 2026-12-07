@@ -8,11 +8,16 @@
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
-import netlify from "@netlify/vite-plugin-tanstack-start";
+
+// O plugin da Netlify é carregado apenas no deploy; importá-lo no preview quebra o ambiente.
+const netlifyPlugins =
+  process.env["NETLIFY"] === "true"
+    ? (await import("@netlify/vite-plugin-tanstack-start")).default()
+    : [];
 
 export default defineConfig({
   vite: {
-    plugins: [netlify()],
+    plugins: netlifyPlugins,
   },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).

@@ -11,12 +11,10 @@ import {
   ExternalLink,
   FileDown,
   FileSpreadsheet,
-  Loader2,
   Lock,
   MessageCircle,
   Plus,
   Radio,
-  Sparkles,
   Trash2,
   Unlock,
 } from "lucide-react";
@@ -62,10 +60,7 @@ import {
   buildWhatsAppUrl,
   formatBrazilianPhone,
 } from "@/lib/whatsapp-share";
-import {
-  analyzeRoundPricesWithAI,
-  toggleRoundItemPriceLock,
-} from "@/lib/price-monitor.functions";
+import { toggleRoundItemPriceLock } from "@/lib/price-lock.functions";
 
 export const Route = createFileRoute("/_authenticated/sugestoes/$roundId")({
   head: () => ({
@@ -108,7 +103,6 @@ interface RoundDetailData {
       price_lock_cheaper_cost: number | null;
       price_lock_item_cost: number | null;
       price_unlocked_at: string | null;
-      price_checked_at: string | null;
     }
   >;
   branchLinks: MatrixBranchLink[];
@@ -120,7 +114,6 @@ function RoundMatrixPage() {
   const { user } = Route.useRouteContext();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const analyzePricesFn = useServerFn(analyzeRoundPricesWithAI);
   const togglePriceLockFn = useServerFn(toggleRoundItemPriceLock);
 
   const [addItemOpen, setAddItemOpen] = useState(false);
@@ -130,7 +123,6 @@ function RoundMatrixPage() {
   const [newWeight, setNewWeight] = useState("");
   const [newImage, setNewImage] = useState("");
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const autoAnalyzedRoundRef = useRef<string | null>(null);
 
   const { data, isLoading } = useQuery<RoundDetailData | null>({
     queryKey: ["round-detail", roundId],
@@ -147,7 +139,7 @@ function RoundMatrixPage() {
         supabase
           .from("round_items")
           .select(
-            "id, nilo_code, supplier_code, name, weight, image_url, sort_order, price_locked, price_lock_message, price_lock_cheaper_supplier, price_lock_cheaper_cost, price_lock_item_cost, price_unlocked_at, price_checked_at",
+            "id, nilo_code, supplier_code, name, weight, image_url, sort_order, price_locked, price_lock_message, price_lock_cheaper_supplier, price_lock_cheaper_cost, price_lock_item_cost, price_unlocked_at",
           )
           .eq("round_id", roundId)
           .order("sort_order", { ascending: true })
@@ -227,22 +219,6 @@ function RoundMatrixPage() {
 
   const lookup = useMemo(() => buildQuantityLookup(data?.responses ?? []), [data?.responses]);
 
-  const analyzePricesMutation = useMutation({
-    mutationFn: async (opts?: { silent?: boolean }) => {
-      const res = await analyzePricesFn({ data: { roundId } });
-      return { res, silent: opts?.silent ?? false };
-    },
-    onSuccess: ({ res, silent }) => {
-      queryClient.invalidateQueries({ queryKey: ["round-detail", roundId] });
-      if (!silent || res.lockedCount > 0) {
-        toast.success(res.message);
-      }
-    },
-    onError: (err) => {
-      toast.error(err instanceof Error ? err.message : "Erro ao monitorar preços com IA.");
-    },
-  });
-
   const toggleItemLockMutation = useMutation({
     mutationFn: async (vars: { roundItemId: string; locked: boolean; itemName: string }) => {
       await togglePriceLockFn({
@@ -262,17 +238,6 @@ function RoundMatrixPage() {
       toast.error(err instanceof Error ? err.message : "Erro ao alterar trava do item.");
     },
   });
-
-  // Executa monitoramento automático pela IA quando uma sugestão em aberto ainda não foi verificada
-  useEffect(() => {
-    if (!data || data.round.status !== "open") return;
-    if (data.items.length === 0) return;
-    const hasUnchecked = data.items.some((item) => item.price_checked_at === null);
-    if (!hasUnchecked) return;
-    if (autoAnalyzedRoundRef.current === roundId) return;
-    autoAnalyzedRoundRef.current = roundId;
-    analyzePricesMutation.mutate({ silent: true });
-  }, [data, roundId]);
 
   const toggleStatusMutation = useMutation({
     mutationFn: async (nextStatus: "open" | "closed") => {
@@ -528,19 +493,6 @@ function RoundMatrixPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={analyzePricesMutation.isPending || items.length === 0}
-            onClick={() => analyzePricesMutation.mutate({ silent: false })}
-          >
-            {analyzePricesMutation.isPending ? (
-              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="mr-1.5 h-4 w-4 text-primary" />
-            )}
-            {analyzePricesMutation.isPending ? "Analisando preços..." : "Monitorar Preços (IA)"}
-          </Button>
           <Button variant="outline" size="sm" onClick={() => setAddItemOpen(true)}>
             <Plus className="mr-1.5 h-4 w-4" />
             Incluir Item
@@ -608,27 +560,19 @@ function RoundMatrixPage() {
         </div>
       </div>
 
-      {/* Status do Monitoramento de Preços com IA */}
-      {analyzePricesMutation.isPending ? (
-        <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-xs text-foreground">
-          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" />
-          <span>
-            A IA está comparando os custos de <strong>{round.supplierName}</strong> com outros
-            fornecedores para travar itens mais caros...
-          </span>
-        </div>
-      ) : lockedItemsCount > 0 ? (
+      {/* Status das travas manuais */}
+      {lockedItemsCount > 0 && (
         <div className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-2.5 text-xs text-foreground">
           <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
           <span>
             <strong>
               {lockedItemsCount} {lockedItemsCount === 1 ? "item travado" : "itens travados"}
             </strong>{" "}
-            pela IA por estar mais caro que outro fornecedor. As filiais não podem sugerir
-            quantidades nestes itens até você clicar em <strong>Destravar</strong> abaixo.
+            manualmente. As filiais não podem sugerir quantidades nestes itens até você clicar em{" "}
+            <strong>Destravar</strong> abaixo.
           </span>
         </div>
-      ) : null}
+      )}
 
       {/* Links por Filial */}
       <div className="rounded-lg border border-border bg-card p-4">
@@ -787,7 +731,7 @@ function RoundMatrixPage() {
                             className="border-warning/50 bg-warning/15 text-[11px] font-medium text-foreground"
                           >
                             <Lock className="mr-1 h-3 w-3 text-warning" />
-                            {item.price_lock_message || "Travado pela IA (mais caro)"}
+                            {item.price_lock_message || "Travado manualmente"}
                           </Badge>
                           <Button
                             type="button"
@@ -807,11 +751,13 @@ function RoundMatrixPage() {
                             Destravar
                           </Button>
                         </div>
-                      ) : item.price_lock_message ? (
+                      ) : (
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] text-muted-foreground">
-                            Destravado manualmente · {item.price_lock_message}
-                          </span>
+                          {item.price_lock_message && (
+                            <span className="text-[11px] text-muted-foreground">
+                              Destravado manualmente · {item.price_lock_message}
+                            </span>
+                          )}
                           <Button
                             type="button"
                             variant="ghost"
@@ -830,7 +776,7 @@ function RoundMatrixPage() {
                             Travar
                           </Button>
                         </div>
-                      ) : null}
+                      )}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {item.weight || "-"}

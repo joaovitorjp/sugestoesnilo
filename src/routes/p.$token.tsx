@@ -204,8 +204,8 @@ function BranchFormBody({
             <span>
               {lockedItemsCount}{" "}
               {lockedItemsCount === 1
-                ? "item está travado automaticamente porque outro fornecedor está mais barato."
-                : "itens estão travados automaticamente porque outro fornecedor está mais barato."}{" "}
+                ? "item está travado pelo comprador."
+                : "itens estão travados pelo comprador."}{" "}
               Apenas o comprador do painel pode destravar.
             </span>
           </div>
@@ -273,8 +273,7 @@ function BranchFormBody({
                           <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
                           <span>
                             Travado:{" "}
-                            {item.priceLockMessage ||
-                              "Outro fornecedor está com preço mais barato."}
+                            {item.priceLockMessage || "Item travado pelo comprador."}
                           </span>
                         </div>
                       )}

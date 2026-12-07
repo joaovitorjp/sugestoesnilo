@@ -12,3 +12,8 @@
 - [x] Exigir assinatura desenhada antes de cada envio e salvá-la junto à resposta da filial.
 - [x] Incluir assinaturas identificadas por filial nos PDFs do painel e do histórico.
 - [x] Testar obrigatoriedade, persistência, PDF e uso no celular.
+
+## Remoção da análise por IA
+- [x] Remover a análise automática e o botão de monitoramento por IA.
+- [x] Manter travas manuais pelo comprador para todos os itens.
+- [x] Remover código e dependência exclusivos da IA e validar o fluxo.
