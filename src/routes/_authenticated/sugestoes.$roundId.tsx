@@ -53,15 +53,19 @@ import { ProductThumb } from "@/components/ProductThumb";
 import { ProductImageField } from "@/components/ProductImageField";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  buildCostLookup,
   buildQuantityLookup,
   computeBranchTotal,
   computeGrandTotal,
   computeItemTotal,
   parseBoxQuantity,
+  resolveItemCost,
   type MatrixBranchLink,
   type MatrixItem,
   type MatrixResponse,
+  type SupplierCostRow,
 } from "@/lib/round-math";
+import { formatBrazilianCurrency } from "@/lib/price-format";
 import { downloadRoundPdf } from "@/lib/pdf-export";
 import { downloadRoundExcel } from "@/lib/excel-export";
 import {
@@ -104,8 +108,10 @@ interface RoundDetailData {
     supplierRepName: string;
     supplierWhatsapp: string;
   };
+  products: SupplierCostRow[];
   items: Array<
     MatrixItem & {
+      product_id: string | null;
       sort_order: number;
       price_locked: boolean;
       price_lock_message: string;
@@ -146,11 +152,11 @@ function RoundMatrixPage() {
       if (error) throw error;
       if (!round) return null;
 
-      const [itemsRes, linksRes, responsesRes, branchesRes] = await Promise.all([
+      const [itemsRes, linksRes, responsesRes, branchesRes, productsRes] = await Promise.all([
         supabase
           .from("round_items")
           .select(
-            "id, nilo_code, supplier_code, name, weight, image_url, sort_order, price_locked, price_lock_message, price_lock_cheaper_supplier, price_lock_cheaper_cost, price_lock_item_cost, price_unlocked_at",
+            "id, product_id, nilo_code, supplier_code, name, weight, image_url, sort_order, price_locked, price_lock_message, price_lock_cheaper_supplier, price_lock_cheaper_cost, price_lock_item_cost, price_unlocked_at",
           )
           .eq("round_id", roundId)
           .order("sort_order", { ascending: true })
@@ -164,6 +170,10 @@ function RoundMatrixPage() {
           .select("round_item_id, branch_link_id, quantity")
           .eq("round_id", roundId),
         supabase.from("branches").select("id, sort_order"),
+        supabase
+          .from("supplier_products")
+          .select("id, code, supplier_code, cost, cost_updated_at")
+          .eq("supplier_id", round.supplier_id),
       ]);
 
       const branchOrder = new Map<string, number>();
@@ -192,6 +202,7 @@ function RoundMatrixPage() {
           supplierWhatsapp: supObj?.whatsapp ?? "",
         },
         items: itemsRes.data ?? [],
+        products: productsRes.data ?? [],
         branchLinks: sortedLinks,
         responses: responsesRes.data ?? [],
       };
@@ -228,7 +239,31 @@ function RoundMatrixPage() {
     };
   }, [queryClient, roundId]);
 
+  // Atualiza a coluna de preço quando o fornecedor envia novos custos
+  const supplierId = data?.round.supplier_id;
+  useEffect(() => {
+    if (!supplierId) return;
+    const channel = supabase
+      .channel(`supplier-prices-${supplierId}-${Math.random().toString(36).slice(2)}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "supplier_products",
+          filter: `supplier_id=eq.${supplierId}`,
+        },
+        () => queryClient.invalidateQueries({ queryKey: ["round-detail", roundId] }),
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [queryClient, roundId, supplierId]);
+
   const lookup = useMemo(() => buildQuantityLookup(data?.responses ?? []), [data?.responses]);
+  const costLookup = useMemo(() => buildCostLookup(data?.products ?? []), [data?.products]);
 
   const toggleItemLockMutation = useMutation({
     mutationFn: async (vars: { roundItemId: string; locked: boolean; itemName: string }) => {
@@ -735,6 +770,7 @@ function RoundMatrixPage() {
               <TableHead className="w-28">Cód. fornecedor</TableHead>
               <TableHead className="min-w-48">Produto</TableHead>
               <TableHead className="w-24">Gramatura</TableHead>
+              <TableHead className="w-28 text-right">Preço fornecedor</TableHead>
               {visibleLinks.map((link) => (
                 <TableHead key={link.id} className="min-w-20 text-center">
                   <span className="block font-semibold text-foreground">
@@ -757,7 +793,7 @@ function RoundMatrixPage() {
             {items.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={visibleLinks.length + 7}
+                  colSpan={visibleLinks.length + 8}
                   className="py-10 text-center text-sm text-muted-foreground"
                 >
                   Nenhum item nesta sugestão. Clique em &ldquo;Incluir Item&rdquo; para adicionar.
@@ -766,6 +802,7 @@ function RoundMatrixPage() {
             ) : (
               items.map((item) => {
                 const rowTotal = computeItemTotal(item.id, branchLinks, lookup);
+                const cost = resolveItemCost(item, costLookup);
                 return (
                   <TableRow key={item.id} className={item.price_locked ? "bg-warning/5" : undefined}>
                     <TableCell>
@@ -836,6 +873,16 @@ function RoundMatrixPage() {
                     <TableCell className="text-xs text-muted-foreground">
                       {item.weight || "-"}
                     </TableCell>
+                    <TableCell
+                      className="text-right font-mono text-xs font-semibold tabular-nums text-foreground"
+                      title={
+                        cost?.updatedAt
+                          ? `Atualizado em ${new Date(cost.updatedAt).toLocaleString("pt-BR")}`
+                          : "Preço ainda não informado pelo fornecedor"
+                      }
+                    >
+                      {formatBrazilianCurrency(cost?.cost ?? null)}
+                    </TableCell>
                     {visibleLinks.map((link) => {
                       const qty = lookup.get(`${item.id}:${link.id}`) ?? 0;
                       return (
@@ -891,7 +938,7 @@ function RoundMatrixPage() {
           {items.length > 0 && (
             <TableFooter>
               <TableRow>
-                <TableCell colSpan={5} className="font-bold text-foreground">
+                <TableCell colSpan={6} className="font-bold text-foreground">
                   TOTAL POR FILIAL (CAIXAS)
                 </TableCell>
                 {visibleLinks.map((link) => (

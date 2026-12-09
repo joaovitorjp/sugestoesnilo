@@ -17,3 +17,8 @@
 - [x] Remover a análise automática e o botão de monitoramento por IA.
 - [x] Manter travas manuais pelo comprador para todos os itens.
 - [x] Remover código e dependência exclusivos da IA e validar o fluxo.
+
+## Preço do fornecedor na grade
+- [x] Incluir coluna com o preço preenchido pelo fornecedor na grade da sugestão.
+- [x] Resgatar o preço pelo vínculo do item ou pelo código do fornecedor e atualizar em tempo real.
+- [x] Testar a regra de busca do preço.
