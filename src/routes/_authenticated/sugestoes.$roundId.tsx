@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Columns3,
   ExternalLink,
   FileDown,
   FileSpreadsheet,
@@ -23,6 +24,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -116,6 +126,7 @@ function RoundMatrixPage() {
   const queryClient = useQueryClient();
   const togglePriceLockFn = useServerFn(toggleRoundItemPriceLock);
 
+  const [hiddenBranchIds, setHiddenBranchIds] = useState<Set<string>>(new Set());
   const [addItemOpen, setAddItemOpen] = useState(false);
   const [newNiloCode, setNewNiloCode] = useState("");
   const [newCode, setNewCode] = useState("");
@@ -461,6 +472,14 @@ function RoundMatrixPage() {
   const isOpen = round.status === "open";
   const lockedItemsCount = items.filter((item) => item.price_locked).length;
   const grandTotal = computeGrandTotal(items, branchLinks, lookup);
+  const visibleLinks = branchLinks.filter((link) => !hiddenBranchIds.has(link.id));
+  const toggleBranch = (id: string, visible: boolean) =>
+    setHiddenBranchIds((prev) => {
+      const next = new Set(prev);
+      if (visible) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   return (
     <section className="space-y-5">
@@ -671,6 +690,42 @@ function RoundMatrixPage() {
       </div>
 
       {/* Grade Lado a Lado */}
+      {branchLinks.length > 0 && (
+        <div className="flex items-center justify-end gap-2">
+          {hiddenBranchIds.size > 0 && (
+            <span className="text-xs text-muted-foreground">
+              {hiddenBranchIds.size} loja(s) oculta(s) — totais consideram todas as lojas
+            </span>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm">
+                <Columns3 className="h-4 w-4" />
+                Lojas visíveis ({visibleLinks.length}/{branchLinks.length})
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-h-80 w-64 overflow-y-auto">
+              <DropdownMenuLabel>Mostrar colunas das lojas</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {branchLinks.map((link) => (
+                <DropdownMenuCheckboxItem
+                  key={link.id}
+                  checked={!hiddenBranchIds.has(link.id)}
+                  onCheckedChange={(checked) => toggleBranch(link.id, checked === true)}
+                  onSelect={(e) => e.preventDefault()}
+                >
+                  {link.branch_code ? `${link.branch_code} · ` : ""}
+                  {link.branch_name}
+                </DropdownMenuCheckboxItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setHiddenBranchIds(new Set())}>
+                Mostrar todas
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
       <div className="overflow-x-auto rounded-lg border border-border bg-card">
         <Table>
           <TableHeader>
@@ -680,7 +735,7 @@ function RoundMatrixPage() {
               <TableHead className="w-28">Cód. fornecedor</TableHead>
               <TableHead className="min-w-48">Produto</TableHead>
               <TableHead className="w-24">Gramatura</TableHead>
-              {branchLinks.map((link) => (
+              {visibleLinks.map((link) => (
                 <TableHead key={link.id} className="min-w-20 text-center">
                   <span className="block font-semibold text-foreground">
                     {link.branch_code || link.branch_name}
@@ -702,7 +757,7 @@ function RoundMatrixPage() {
             {items.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={branchLinks.length + 7}
+                  colSpan={visibleLinks.length + 7}
                   className="py-10 text-center text-sm text-muted-foreground"
                 >
                   Nenhum item nesta sugestão. Clique em &ldquo;Incluir Item&rdquo; para adicionar.
@@ -781,7 +836,7 @@ function RoundMatrixPage() {
                     <TableCell className="text-xs text-muted-foreground">
                       {item.weight || "-"}
                     </TableCell>
-                    {branchLinks.map((link) => {
+                    {visibleLinks.map((link) => {
                       const qty = lookup.get(`${item.id}:${link.id}`) ?? 0;
                       return (
                         <TableCell key={link.id} className="p-1.5 text-center">
@@ -839,7 +894,7 @@ function RoundMatrixPage() {
                 <TableCell colSpan={5} className="font-bold text-foreground">
                   TOTAL POR FILIAL (CAIXAS)
                 </TableCell>
-                {branchLinks.map((link) => (
+                {visibleLinks.map((link) => (
                   <TableCell
                     key={link.id}
                     className="text-center font-mono text-sm font-bold tabular-nums text-foreground"
