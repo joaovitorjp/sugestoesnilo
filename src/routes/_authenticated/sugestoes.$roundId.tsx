@@ -9,6 +9,7 @@ import {
   Clock,
   Copy,
   Columns3,
+  Filter,
   ExternalLink,
   FileDown,
   FileSpreadsheet,
@@ -133,6 +134,7 @@ function RoundMatrixPage() {
   const togglePriceLockFn = useServerFn(toggleRoundItemPriceLock);
 
   const [hiddenBranchIds, setHiddenBranchIds] = useState<Set<string>>(new Set());
+  const [onlyWithQty, setOnlyWithQty] = useState(false);
   const [addItemOpen, setAddItemOpen] = useState(false);
   const [newNiloCode, setNewNiloCode] = useState("");
   const [newCode, setNewCode] = useState("");
@@ -508,6 +510,12 @@ function RoundMatrixPage() {
   const lockedItemsCount = items.filter((item) => item.price_locked).length;
   const grandTotal = computeGrandTotal(items, branchLinks, lookup);
   const visibleLinks = branchLinks.filter((link) => !hiddenBranchIds.has(link.id));
+  const itemsWithQtyCount = items.filter(
+    (item) => computeItemTotal(item.id, branchLinks, lookup) > 0,
+  ).length;
+  const visibleItems = onlyWithQty
+    ? items.filter((item) => computeItemTotal(item.id, branchLinks, lookup) > 0)
+    : items;
   const toggleBranch = (id: string, visible: boolean) =>
     setHiddenBranchIds((prev) => {
       const next = new Set(prev);
@@ -726,7 +734,18 @@ function RoundMatrixPage() {
 
       {/* Grade Lado a Lado */}
       {branchLinks.length > 0 && (
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            variant={onlyWithQty ? "default" : "outline"}
+            size="sm"
+            aria-pressed={onlyWithQty}
+            onClick={() => setOnlyWithQty((v) => !v)}
+          >
+            <Filter className="h-4 w-4" />
+            {onlyWithQty
+              ? `Só com quantidade (${itemsWithQtyCount}/${items.length})`
+              : "Exibir só itens com quantidade"}
+          </Button>
           {hiddenBranchIds.size > 0 && (
             <span className="text-xs text-muted-foreground">
               {hiddenBranchIds.size} loja(s) oculta(s) — totais consideram todas as lojas
@@ -799,8 +818,17 @@ function RoundMatrixPage() {
                   Nenhum item nesta sugestão. Clique em &ldquo;Incluir Item&rdquo; para adicionar.
                 </TableCell>
               </TableRow>
+            ) : visibleItems.length === 0 ? (
+              <TableRow>
+                <TableCell
+                  colSpan={visibleLinks.length + 8}
+                  className="py-10 text-center text-sm text-muted-foreground"
+                >
+                  Nenhum item com quantidade sugerida ainda.
+                </TableCell>
+              </TableRow>
             ) : (
-              items.map((item) => {
+              visibleItems.map((item) => {
                 const rowTotal = computeItemTotal(item.id, branchLinks, lookup);
                 const cost = resolveItemCost(item, costLookup);
                 return (
