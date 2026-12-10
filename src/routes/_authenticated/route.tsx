@@ -34,8 +34,8 @@ function AuthenticatedLayout() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-30 border-b border-border bg-card">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur-md">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
           <div className="flex items-center gap-6">
             <Link to="/painel" className="flex items-center" aria-label="Nilo Atacadista — Sugestões">
               <BrandLogo className="max-h-8 max-w-40 sm:max-h-9 sm:max-w-44" />
@@ -53,7 +53,7 @@ function AuthenticatedLayout() {
                     to={item.to}
                     className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
                       active
-                        ? "bg-accent text-accent-foreground"
+                        ? "bg-foreground/[0.06] text-foreground"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground"
                     }`}
                   >
@@ -75,7 +75,7 @@ function AuthenticatedLayout() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <main className="w-full px-4 py-6 sm:px-6 lg:px-8">
         <Outlet />
       </main>
     </div>

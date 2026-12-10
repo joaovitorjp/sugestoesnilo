@@ -83,10 +83,10 @@
 }
 
 :root {
-  --radius: 0.5rem;
+  --radius: 0.625rem;
   --signature-paper: oklch(1 0 0);
   --signature-ink: oklch(0.19 0.025 255);
-  --background: oklch(0.98 0.004 250);
+  --background: oklch(0.985 0.002 250);
   --foreground: oklch(0.19 0.025 255);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.19 0.025 255);
@@ -107,8 +107,8 @@
   --warning: oklch(0.67 0.155 72);
   --warning-foreground: oklch(0.2 0.04 72);
   --surface-subtle: oklch(0.965 0.006 250);
-  --border: oklch(0.89 0.01 252);
-  --input: oklch(0.86 0.012 252);
+  --border: oklch(0.92 0.006 252);
+  --input: oklch(0.9 0.008 252);
   --ring: oklch(0.48 0.14 248);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
@@ -180,6 +180,11 @@
 
   h1, h2, h3 {
     font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--primary) 18%, transparent);
   }
 }
 
