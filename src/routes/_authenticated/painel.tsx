@@ -331,7 +331,7 @@ function RoundsListPage() {
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Sugestões de Pedido</h1>
+          <h1 className="text-xl font-bold text-foreground sm:text-2xl">Sugestões de Pedido</h1>
           <p className="text-sm text-muted-foreground">
             Acompanhe as rodadas em aberto, gere links por filial e consulte o histórico.
           </p>

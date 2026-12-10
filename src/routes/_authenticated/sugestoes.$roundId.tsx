@@ -529,7 +529,7 @@ function RoundMatrixPage() {
             Voltar para sugestões
           </Link>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-bold text-foreground">{round.title}</h1>
+            <h1 className="text-xl font-bold text-foreground sm:text-2xl">{round.title}</h1>
             <Badge variant={isOpen ? "default" : "secondary"}>
               {isOpen ? "Em aberto" : "Encerrada"}
             </Badge>

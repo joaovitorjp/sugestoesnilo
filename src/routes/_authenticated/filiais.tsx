@@ -140,7 +140,7 @@ function BranchesPage() {
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Filiais</h1>
+          <h1 className="text-xl font-bold text-foreground sm:text-2xl">Filiais</h1>
           <p className="text-sm text-muted-foreground">
             A ordem abaixo define como as colunas das lojas aparecem lado a lado na grade e no PDF.
           </p>
