@@ -21,6 +21,7 @@ const submitSchema = z.object({
 
 const publicFormSchema = z.object({
   branchLinkId: z.string().uuid(),
+  branchClosedAt: z.string().nullable().optional().default(null),
   branchName: z.string(),
   branchCode: z.string(),
   submittedAt: z.string().nullable(),
@@ -50,6 +51,7 @@ const publicFormSchema = z.object({
 
 export interface PublicBranchFormData {
   branchLinkId: string;
+  branchClosedAt: string | null;
   branchName: string;
   branchCode: string;
   submittedAt: string | null;
@@ -163,6 +165,9 @@ export const submitBranchFormByToken = createServerFn({ method: "POST" })
         throw new Error(
           "Um ou mais itens estão travados por preço mais caro que outro fornecedor. Atualize a página.",
         );
+      }
+      if (error.message.includes("para esta loja")) {
+        throw new Error("Esta sugestão foi encerrada pelo comprador para esta loja. Atualize a página para consultar a resposta.");
       }
       if (error.message.includes("encerrada")) {
         throw new Error("Esta sugestão já foi encerrada pelo comprador.");

@@ -71,6 +71,13 @@
       "when": 1796134396929,
       "tag": "0009_add_ai_price_lock_to_round_items",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797333276857,
+      "tag": "0010_branch_suggestion_closure",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,7 @@ export interface MatrixBranchLink {
   branch_code: string;
   token: string;
   submitted_at: string | null;
+  closed_at?: string | null;
   respondent_name: string;
   signature?: unknown;
 }

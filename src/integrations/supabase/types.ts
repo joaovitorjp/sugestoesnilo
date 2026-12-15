@@ -47,6 +47,7 @@ export type Database = {
           branch_code: string
           branch_id: string
           branch_name: string
+          closed_at: string | null
           created_at: string
           id: string
           respondent_name: string
@@ -61,6 +62,7 @@ export type Database = {
           branch_code?: string
           branch_id: string
           branch_name: string
+          closed_at?: string | null
           created_at?: string
           id?: string
           respondent_name?: string
@@ -74,6 +76,7 @@ export type Database = {
           branch_code?: string
           branch_id?: string
           branch_name?: string
+          closed_at?: string | null
           created_at?: string
           id?: string
           respondent_name?: string

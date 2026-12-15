@@ -135,6 +135,7 @@ function RoundMatrixPage() {
 
   const [hiddenBranchIds, setHiddenBranchIds] = useState<Set<string>>(new Set());
   const [onlyWithQty, setOnlyWithQty] = useState(false);
+  const [branchToClose, setBranchToClose] = useState<MatrixBranchLink | null>(null);
   const [addItemOpen, setAddItemOpen] = useState(false);
   const [newNiloCode, setNewNiloCode] = useState("");
   const [newCode, setNewCode] = useState("");
@@ -165,7 +166,7 @@ function RoundMatrixPage() {
           .order("created_at", { ascending: true }),
         supabase
           .from("round_branch_links")
-          .select("id, branch_id, branch_name, branch_code, token, submitted_at, respondent_name, signature")
+          .select("id, branch_id, branch_name, branch_code, token, submitted_at, closed_at, respondent_name, signature")
           .eq("round_id", roundId),
         supabase
           .from("round_responses")
@@ -303,6 +304,27 @@ function RoundMatrixPage() {
       queryClient.invalidateQueries({ queryKey: ["suggestion-rounds"] });
       toast.success(nextStatus === "closed" ? "Sugestão encerrada." : "Sugestão reaberta.");
     },
+  });
+
+  const toggleBranchStatusMutation = useMutation({
+    mutationFn: async ({ link, closed }: { link: MatrixBranchLink; closed: boolean }) => {
+      const { data: updated, error } = await supabase
+        .from("round_branch_links")
+        .update({ closed_at: closed ? new Date().toISOString() : null })
+        .eq("id", link.id)
+        .eq("round_id", roundId)
+        .select("id")
+        .single();
+      if (error) throw error;
+      if (!updated) throw new Error("Não foi possível alterar o encerramento da loja.");
+    },
+    onSuccess: (_, { link, closed }) => {
+      queryClient.invalidateQueries({ queryKey: ["round-detail", roundId] });
+      queryClient.invalidateQueries({ queryKey: ["suggestion-rounds"] });
+      setBranchToClose(null);
+      toast.success(`Sugestão de ${link.branch_name} ${closed ? "encerrada" : "reaberta"}.`);
+    },
+    onError: () => toast.error("Não foi possível alterar o encerramento da loja. Tente novamente."),
   });
 
   const addItemMutation = useMutation({
@@ -692,6 +714,9 @@ function RoundMatrixPage() {
                         ).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
                       : "Aguardando preenchimento"}
                   </p>
+                  {(!isOpen || link.closed_at) && (
+                    <p className="mt-1 text-[11px] font-medium text-muted-foreground">Encerrada</p>
+                  )}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <Button
@@ -731,6 +756,26 @@ function RoundMatrixPage() {
           })}
         </div>
       </div>
+
+      <Dialog open={Boolean(branchToClose)} onOpenChange={(open) => {
+        if (!open && !toggleBranchStatusMutation.isPending) setBranchToClose(null);
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Encerrar sugestão de {branchToClose?.branch_name}?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Esta loja não poderá enviar ou alterar sua sugestão. As quantidades e a assinatura
+            registradas serão mantidas, e as demais lojas continuarão em aberto. Você poderá reabrir esta loja depois.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" disabled={toggleBranchStatusMutation.isPending} onClick={() => setBranchToClose(null)}>Cancelar</Button>
+            <Button disabled={toggleBranchStatusMutation.isPending} onClick={() => {
+              if (branchToClose) toggleBranchStatusMutation.mutate({ link: branchToClose, closed: true });
+            }}>{toggleBranchStatusMutation.isPending ? "Encerrando..." : "Encerrar loja"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Grade Lado a Lado */}
       {branchLinks.length > 0 && (
@@ -800,6 +845,23 @@ function RoundMatrixPage() {
                       {link.branch_name}
                     </span>
                   )}
+                  <span className="mt-1 block text-[10px] font-normal text-muted-foreground">
+                    {!isOpen || link.closed_at ? "Encerrada" : "Em aberto"}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mt-1 h-8 px-2 text-xs"
+                    aria-label={`${link.closed_at ? "Reabrir" : "Encerrar"} sugestão de ${link.branch_name}`}
+                    disabled={!isOpen || toggleBranchStatusMutation.isPending}
+                    title={!isOpen ? "Reabra a sugestão geral para alterar uma loja" : undefined}
+                    onClick={() => link.closed_at
+                      ? toggleBranchStatusMutation.mutate({ link, closed: false })
+                      : setBranchToClose(link)}
+                  >
+                    {link.closed_at ? <Unlock className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+                    {link.closed_at ? "Reabrir" : "Encerrar"}
+                  </Button>
                 </TableHead>
               ))}
               <TableHead className="w-24 bg-accent/50 text-center font-bold text-foreground">

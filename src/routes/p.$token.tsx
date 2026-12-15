@@ -15,6 +15,7 @@ import {
   type PublicBranchFormData,
 } from "@/lib/branch-form.functions";
 import { parseBoxQuantity } from "@/lib/round-math";
+import { isBranchSuggestionClosed } from "@/lib/branch-closure";
 
 export const Route = createFileRoute("/p/$token")({
   loader: async ({ params }) => {
@@ -84,7 +85,7 @@ function BranchFormBody({
     return map;
   });
 
-  const isClosed = initialForm.roundStatus === "closed";
+  const isClosed = isBranchSuggestionClosed(initialForm.roundStatus, initialForm.branchClosedAt);
   const lockedItemsCount = useMemo(
     () => initialForm.items.filter((item) => item.priceLocked).length,
     [initialForm.items],
@@ -184,7 +185,9 @@ function BranchFormBody({
         {isClosed && (
           <div className="mb-4 flex items-center gap-2.5 rounded-lg border border-border bg-muted px-4 py-3 text-sm text-foreground">
             <Lock className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <span>Esta sugestão foi encerrada pelo comprador e não aceita mais alterações.</span>
+            <span>{initialForm.roundStatus === "closed"
+              ? "Esta sugestão foi encerrada pelo comprador e não aceita mais alterações."
+              : "Esta sugestão foi encerrada pelo comprador para esta loja e não aceita mais alterações."}</span>
           </div>
         )}
 

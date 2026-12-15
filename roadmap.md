@@ -22,3 +22,8 @@
 - [x] Incluir coluna com o preço preenchido pelo fornecedor na grade da sugestão.
 - [x] Resgatar o preço pelo vínculo do item ou pelo código do fornecedor e atualizar em tempo real.
 - [x] Testar a regra de busca do preço.
+
+## Encerramento por loja
+- [x] Adicionar encerramento e reabertura individual na grade, preservando o encerramento geral.
+- [x] Bloquear envios de loja encerrada e preservar respostas e assinaturas.
+- [x] Testar encerramento, reabertura e independência entre lojas no navegador e formulário móvel; 39 testes automatizados passaram.
